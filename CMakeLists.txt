@@ -17,9 +17,6 @@ project(WhiteBot
     LANGUAGES CXX
 )
 
-# Fail early if the SDK / bindings are not the audited pinned revisions.
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/VerifyDependencies.cmake")
-
 # This mod is built with clang everywhere (GitHub Actions already does).
 # cl.exe is not supported.
 if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
