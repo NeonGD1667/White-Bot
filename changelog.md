@@ -1,5 +1,28 @@
 # DLL Bot → White Bot
 
+## ❄️ White Bot — Winter Update 2
+
+### 🚀 New Features
+- **Macro Index completed** — Completed the Macro Index implementation.
+- **New WBR Macro** — Introduced the new WBR macro format.
+- **FakeTaps Scale** — Added scale customization for FakeTaps.
+- **FakeTaps Color** — Added color customization for FakeTaps.
+- **Noclip Tint** — Added tint customization for Noclip.
+
+### 🔧 Improvements & Updates
+- **Geode SDK 6.0.0** — Ported White Bot to Geode SDK 6.0.0.
+- **Geometry Dash 2.2091** — Updated compatibility to Geometry Dash 2.2091.
+
+### ⚠️ Temporarily Disabled
+- **macOS Support** — Temporarily disabled due to missing Geode bindings for the required function offsets. Support will return once the bindings issue is resolved.
+
+---
+
+**White Bot — Winter Update 2**  
+*New features. New technology. Better experience.*
+
+---
+
 ## v3.1.0 — Winter Update 1 ❄️
 
 ### Added
