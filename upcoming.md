@@ -27,7 +27,6 @@
 
 ## Macro System
 
-- [ ] Complete Macro Index.
 - [ ] Add a scalable macro format registration system.
 - [ ] Add support for additional macro formats.
 - [ ] Improve macro format detection.
