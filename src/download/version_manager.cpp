@@ -976,6 +976,7 @@ protected:
     static constexpr float LIST_W = 350.f;
     static constexpr float LIST_H = 190.f;
     static constexpr float ROW_H = 46.f;
+    static constexpr float ROW_GAP = 4.f;
 
     ScrollLayer* m_scroll = nullptr;
     CCLabelBMFont* m_status = nullptr;
@@ -1003,9 +1004,12 @@ protected:
         listBg->setPosition({200.f, 22.f + LIST_H / 2.f});
         m_mainLayer->addChild(listBg);
 
-        m_scroll = ScrollLayer::create({LIST_W, LIST_H});
-        m_scroll->setPosition({25.f, 22.f});
-        m_scroll->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(4.f));
+        // FIX: neo scroll layer theo tâm và không dùng layout tự động,
+        // để vị trí/kích thước không phụ thuộc anchor mặc định.
+        m_scroll = ScrollLayer::create(CCSize{LIST_W, LIST_H});
+        m_scroll->ignoreAnchorPointForPosition(false);
+        m_scroll->setAnchorPoint({0.5f, 0.5f});
+        m_scroll->setPosition({200.f, 22.f + LIST_H / 2.f});
         m_mainLayer->addChild(m_scroll);
 
         m_status = CCLabelBMFont::create("Loading versions...", "bigFont.fnt");
@@ -1052,7 +1056,8 @@ protected:
     }
 
     void populate(ReleaseListResult const& result) {
-        m_scroll->m_contentLayer->removeAllChildren();
+        auto content = m_scroll->m_contentLayer;
+        content->removeAllChildren();
 
         if (!result.ok) {
             m_status->setString(("Failed to load versions:\n" + result.error).c_str());
@@ -1062,17 +1067,16 @@ protected:
             return;
         }
 
-        size_t shown = 0;
+        std::vector<CCNode*> rows;
         for (auto const& release : result.releases) {
             if (!channelAccepts(release))
                 continue;
 
             // releases đã sắp xếp mới -> cũ, nên bản đầu tiên hiển thị là Latest.
-            m_scroll->m_contentLayer->addChild(this->makeRow(release, shown == 0));
-            ++shown;
+            rows.push_back(this->makeRow(release, rows.empty()));
         }
 
-        if (shown == 0) {
+        if (rows.empty()) {
             m_status->setString("No versions found for this channel.");
             m_status->limitLabelWidth(LIST_W - 20.f, 0.45f, 0.2f);
             m_status->setVisible(true);
@@ -1080,7 +1084,22 @@ protected:
         }
 
         m_status->setVisible(false);
-        m_scroll->m_contentLayer->updateLayout();
+
+        // FIX: tự xếp hàng bằng tay (từ trên xuống, x = 0) trong content layer
+        // có chiều cao đúng, thay cho list layout tự động.
+        float total = rows.size() * ROW_H + (rows.size() - 1) * ROW_GAP;
+        float height = std::max(LIST_H, total);
+
+        content->setContentSize({LIST_W, height});
+
+        float y = height;
+        for (auto row : rows) {
+            y -= ROW_H;
+            row->setPosition({0.f, y});
+            content->addChild(row);
+            y -= ROW_GAP;
+        }
+
         m_scroll->scrollToTop();
     }
 
@@ -1090,6 +1109,7 @@ protected:
 
         auto row = CCNode::create();
         row->setContentSize({LIST_W, ROW_H});
+        row->setAnchorPoint({0.f, 0.f});
 
         auto bg = NineSlice::create("square02b_001.png");
         bg->setColor(isCurrent ? ccColor3B{40, 100, 40} : ccColor3B{0, 0, 0});
