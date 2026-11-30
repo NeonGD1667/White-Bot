@@ -112,6 +112,15 @@ const std::vector<std::vector<RecordSetting>> settings{
     }
 };
 
+// ====================================================================
+// Nút White Bot trong PauseLayer
+//
+// Trước đây nút được nhét vào "right-button-menu" (menu có layout tự động),
+// nên khi GD thêm nút mới thì layout bị dồn lại và nút bị che.
+// Giờ dùng menu riêng, đặt theo tỉ lệ màn hình, z-order cao -> không phụ
+// thuộc layout của GD hay geode.node-ids.
+// Muốn dời nút thì chỉnh 2 hằng số bên dưới.
+// ====================================================================
 class $modify(PauseLayer) {
   void customSetup() {
     PauseLayer::customSetup();
@@ -124,51 +133,69 @@ class $modify(PauseLayer) {
 
 #endif
 
-    CCSprite *sprite = nullptr;
+    // Xóa menu cũ nếu customSetup bị gọi lại
+    if (auto old = this->getChildByID("white-bot-pause-menu"_spr))
+      old->removeFromParentAndCleanup(true);
 
-    sprite = CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
-    sprite->setScale(0.35f);
+    auto winSize = CCDirector::sharedDirector()->getWinSize();
 
-    CCMenuItemSpriteExtra *btn = CCMenuItemSpriteExtra::create(
+    auto *sprite =
+        CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
+    sprite->setScale(0.5f);
+
+    auto *btn = CCMenuItemSpriteExtra::create(
         sprite, this, menu_selector(RecordLayer::openMenu2));
+    btn->setID("white-bot-pause-button"_spr);
 
-    if (!Loader::get()->isModLoaded("geode.node-ids")) {
-      CCMenu *menu = CCMenu::create();
-      menu->setID("button"_spr);
-      addChild(menu);
-      btn->setPosition({214, 88});
-      menu->addChild(btn);
-      return;
-    }
+    // Menu riêng, không dính layout của GD
+    auto *menu = CCMenu::create();
+    menu->setID("white-bot-pause-menu"_spr);
+    menu->setPosition({0.f, 0.f});
+    menu->ignoreAnchorPointForPosition(false);
 
-    CCNode *menu = this->getChildByID("right-button-menu");
-    if (menu) {
-      menu->addChild(btn);
-      menu->updateLayout();
-    }
+    // Vị trí (tỉ lệ màn hình): khoảng trống bên trái, dưới cột nút của GD
+    constexpr float kPauseBtnX = 0.103f;
+    constexpr float kPauseBtnY = 0.415f;
+    btn->setPosition({winSize.width * kPauseBtnX, winSize.height * kPauseBtnY});
+
+    menu->addChild(btn);
+    this->addChild(menu, 1000);
   }
 };
 
+// ====================================================================
+// Nút White Bot trong EditorPauseLayer
+//
+// Trước đây nút chỉ được gắn vào "guidelines-menu"; nếu node này không còn
+// thì hàm return mà không báo gì nên nút biến mất. Giờ dùng menu riêng,
+// đặt ngay dưới nút Tinker.
+// ====================================================================
 class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
   bool init(LevelEditorLayer *lel) {
     if (!EditorPauseLayer::init(lel))
       return false;
 
-    auto *menu = this->getChildByID("guidelines-menu");
-    if (!menu)
-      return true;
+    auto winSize = CCDirector::sharedDirector()->getWinSize();
 
-    auto *sprite = CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
-    if (!sprite)
-      return true;
+    auto *menu = CCMenu::create();
+    menu->setID("white-bot-editor-menu"_spr);
+    menu->setPosition({0.f, 0.f});
 
-    sprite->setScale(0.6f);
+    auto *sprite = ButtonSprite::create(
+        "White Bot", "goldFont.fnt", "GJ_button_04.png", 0.8f);
+    sprite->setScale(0.62f);
 
     auto *btn = CCMenuItemSpriteExtra::create(
         sprite, this, menu_selector(RecordLayer::openMenu2));
     btn->setID("DllBot-editor-button"_spr);
+
+    // Ngay dưới nút Tinker (tỉ lệ màn hình)
+    constexpr float kEditorBtnX = 0.936f;
+    constexpr float kEditorBtnY = 0.225f;
+    btn->setPosition({winSize.width * kEditorBtnX, winSize.height * kEditorBtnY});
+
     menu->addChild(btn);
-    menu->updateLayout();
+    this->addChild(menu, 1000);
 
     return true;
   }
@@ -1844,11 +1871,11 @@ bool RecordLayer::setup() {
   // Telegram button replaced by Macro Index.
   // folder.png is an external resource.
   //
- CCSprite *macroIndexSpr =
-    CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png");
+  CCSprite *macroIndexSpr =
+      CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png");
 
-if (macroIndexSpr) {
-  macroIndexSpr->setScale(0.8f);
+  if (macroIndexSpr) {
+    macroIndexSpr->setScale(0.8f);
 
     CCMenuItemSpriteExtra *macroIndexBtn =
         CCMenuItemSpriteExtra::create(
