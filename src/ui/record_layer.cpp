@@ -113,13 +113,11 @@ const std::vector<std::vector<RecordSetting>> settings{
 };
 
 // ====================================================================
-// Nút White Bot trong PauseLayer
+// Pause layer button
 //
-// Trước đây nút được nhét vào "right-button-menu" (menu có layout tự động),
-// nên khi GD thêm nút mới thì layout bị dồn lại và nút bị che.
-// Giờ dùng menu riêng, đặt theo tỉ lệ màn hình, z-order cao -> không phụ
-// thuộc layout của GD hay geode.node-ids.
-// Muốn dời nút thì chỉnh 2 hằng số bên dưới.
+// Nút được thêm vào "right-button-menu" nếu có. Nếu menu đó không tồn tại
+// (node-ids chưa load, hoặc ID khác) thì tự tạo menu riêng neo theo kích
+// thước màn hình, thay vì im lặng bỏ qua như trước.
 // ====================================================================
 class $modify(PauseLayer) {
   void customSetup() {
@@ -133,71 +131,92 @@ class $modify(PauseLayer) {
 
 #endif
 
-    // Xóa menu cũ nếu customSetup bị gọi lại
-    if (auto old = this->getChildByID("white-bot-pause-menu"_spr))
-      old->removeFromParentAndCleanup(true);
+    CCSprite *sprite =
+        CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
 
+    if (!sprite)
+      return;
+
+    sprite->setScale(0.35f);
+
+    CCMenuItemSpriteExtra *btn = CCMenuItemSpriteExtra::create(
+        sprite, this, menu_selector(RecordLayer::openMenu2));
+
+    btn->setID("whitebot-pause-button"_spr);
+
+    if (CCNode *menu = this->getChildByID("right-button-menu")) {
+      menu->addChild(btn);
+      menu->updateLayout();
+      return;
+    }
+
+    // Fallback: menu riêng, đặt theo winSize (không dùng toạ độ cứng).
     auto winSize = CCDirector::sharedDirector()->getWinSize();
 
-    auto *sprite =
-        CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
-    sprite->setScale(0.5f);
+    CCMenu *fallback = CCMenu::create();
+    fallback->setID("button"_spr);
+    fallback->setPosition({0.f, 0.f});
+    this->addChild(fallback);
 
-    auto *btn = CCMenuItemSpriteExtra::create(
-        sprite, this, menu_selector(RecordLayer::openMenu2));
-    btn->setID("white-bot-pause-button"_spr);
-
-    // Menu riêng, không dính layout của GD
-    auto *menu = CCMenu::create();
-    menu->setID("white-bot-pause-menu"_spr);
-    menu->setPosition({0.f, 0.f});
-    menu->ignoreAnchorPointForPosition(false);
-
-    // Vị trí (tỉ lệ màn hình): khoảng trống bên trái, dưới cột nút của GD
-    constexpr float kPauseBtnX = 0.103f;
-    constexpr float kPauseBtnY = 0.415f;
-    btn->setPosition({winSize.width * kPauseBtnX, winSize.height * kPauseBtnY});
-
-    menu->addChild(btn);
-    this->addChild(menu, 1000);
+    btn->setPosition({winSize.width - 35.f, 35.f});
+    fallback->addChild(btn);
   }
 };
 
 // ====================================================================
-// Nút White Bot trong EditorPauseLayer
+// Editor pause layer button
 //
-// Trước đây nút chỉ được gắn vào "guidelines-menu"; nếu node này không còn
-// thì hàm return mà không báo gì nên nút biến mất. Giờ dùng menu riêng,
-// đặt ngay dưới nút Tinker.
+// Nút dạng chữ + icon (giống Tinker), nằm trong cột nút bên phải của
+// editor pause (Settings, Export, Editor SFX, ..., Tinker).
+// Dùng customSetup để chắc chắn các menu đã được tạo xong.
 // ====================================================================
 class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
-  bool init(LevelEditorLayer *lel) {
-    if (!EditorPauseLayer::init(lel))
-      return false;
+  void customSetup() {
+    EditorPauseLayer::customSetup();
 
-    auto winSize = CCDirector::sharedDirector()->getWinSize();
+    // cột nút bên phải; thử vài ID vì tuỳ phiên bản GD / node-ids
+    CCNode *menu = this->getChildByID("settings-menu");
+    if (!menu)
+      menu = this->getChildByID("options-menu");
 
-    auto *menu = CCMenu::create();
-    menu->setID("white-bot-editor-menu"_spr);
-    menu->setPosition({0.f, 0.f});
-
+    // đổi texture nếu màu chưa giống Tinker: GJ_button_04 / 05 / 06
     auto *sprite = ButtonSprite::create(
-        "White Bot", "goldFont.fnt", "GJ_button_04.png", 0.8f);
-    sprite->setScale(0.62f);
+        "White Bot", 130, true, "bigFont.fnt",
+        "GJ_button_04.png", 30.f, 0.5f);
+
+    if (!sprite)
+      return;
+
+    // icon bên phải giống Tinker
+    if (auto *icon =
+            CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png")) {
+      icon->setScale(0.3f);
+      icon->setPosition({sprite->getContentSize().width - 18.f,
+                         sprite->getContentSize().height / 2.f});
+      sprite->addChild(icon);
+    }
 
     auto *btn = CCMenuItemSpriteExtra::create(
         sprite, this, menu_selector(RecordLayer::openMenu2));
-    btn->setID("DllBot-editor-button"_spr);
 
-    // Ngay dưới nút Tinker (tỉ lệ màn hình)
-    constexpr float kEditorBtnX = 0.936f;
-    constexpr float kEditorBtnY = 0.225f;
-    btn->setPosition({winSize.width * kEditorBtnX, winSize.height * kEditorBtnY});
+    btn->setID("whitebot-editor-button"_spr);
 
-    menu->addChild(btn);
-    this->addChild(menu, 1000);
+    if (menu) {
+      menu->addChild(btn);
+      menu->updateLayout(); // để layout tự xếp nút xuống cuối cột
+      return;
+    }
 
-    return true;
+    // Fallback: menu riêng ở cạnh phải, theo winSize.
+    auto winSize = CCDirector::sharedDirector()->getWinSize();
+
+    CCMenu *fallback = CCMenu::create();
+    fallback->setID("whitebot-editor-menu"_spr);
+    fallback->setPosition({0.f, 0.f});
+    this->addChild(fallback);
+
+    btn->setPosition({winSize.width - 70.f, 40.f});
+    fallback->addChild(btn);
   }
 };
 
@@ -1871,11 +1890,11 @@ bool RecordLayer::setup() {
   // Telegram button replaced by Macro Index.
   // folder.png is an external resource.
   //
-  CCSprite *macroIndexSpr =
-      CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png");
+ CCSprite *macroIndexSpr =
+    CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png");
 
-  if (macroIndexSpr) {
-    macroIndexSpr->setScale(0.8f);
+if (macroIndexSpr) {
+  macroIndexSpr->setScale(0.8f);
 
     CCMenuItemSpriteExtra *macroIndexBtn =
         CCMenuItemSpriteExtra::create(
