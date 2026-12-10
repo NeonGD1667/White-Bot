@@ -40,11 +40,14 @@ geode::Result<std::vector<float>> readAudioFile(const char *filename, int target
 	if (!codecContext)
 		return geode::Err("Failed to allocate codec context");
 
+	// The parameters must be copied BEFORE the decoder is opened. Decoders such as pcm_* validate
+	// sample_rate / channel layout in their init (FFmpeg 8: "Invalid sample rate: 0"), so opening
+	// an empty context failed with "Failed to open codec: Invalid argument" for WAV input.
+	if (ret = avcodec_parameters_to_context(codecContext, codecParams); ret < 0)
+		return geode::Err("Failed to copy codec parameters to codec context: " + ffmpeg::utils::getErrorString(ret));
+
 	if (ret = avcodec_open2(codecContext, codec, nullptr); ret < 0)
 		return geode::Err("Failed to open codec: " + ffmpeg::utils::getErrorString(ret));
-
-    if (ret = avcodec_parameters_to_context(codecContext, codecParams); ret < 0)
-		return geode::Err("Failed to copy codec parameters to codec context: " + ffmpeg::utils::getErrorString(ret));
 
     *outCodecParams = *codecParams;
 
