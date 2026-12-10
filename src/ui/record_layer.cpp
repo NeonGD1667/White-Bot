@@ -118,7 +118,70 @@ const std::vector<std::vector<RecordSetting>> settings{
 // Nút được thêm vào "right-button-menu" nếu có. Nếu menu đó không tồn tại
 // (node-ids chưa load, hoặc ID khác) thì tự tạo menu riêng neo theo kích
 // thước màn hình, thay vì im lặng bỏ qua như trước.
+//
+// Hai điểm hay sai (đã sửa):
+//  * node-ids đặt "right-button-menu" bên trong "main-layer", KHÔNG phải con
+//    trực tiếp của PauseLayer -> phải tìm đệ quy (getChildByIDRecursive).
+//  * node-ids gán ID trong hook riêng của nó; hook của mình có thể chạy trước
+//    nên phải gọi NodeIDs::provideFor(this) để chắc chắn ID đã có.
 // ====================================================================
+
+// Fallback khi không tìm thấy menu của node-ids: thay vì toạ độ cứng (dễ
+// rơi xuống sát đáy màn hình), xếp nút ngay dưới nút thấp nhất của cột nút
+// bên phải (những nút nằm ở 20% bên phải màn hình), giữ cùng cột x.
+// Trả về false nếu không có nút nào ở cột phải để căn theo.
+static bool placeUnderRightColumn(CCNode *layer, CCMenu *menu,
+                                  CCMenuItem *btn) {
+  auto winSize = CCDirector::sharedDirector()->getWinSize();
+
+  bool found = false;
+  float lowestBottom = 0.f;
+  float columnX = 0.f;
+
+  std::vector<CCNode *> stack{layer};
+  while (!stack.empty()) {
+    CCNode *node = stack.back();
+    stack.pop_back();
+
+    CCArray *children = node->getChildren();
+    if (!children)
+      continue;
+
+    for (CCNode *child : CCArrayExt<CCNode *>(children)) {
+      stack.push_back(child);
+
+      auto *item = typeinfo_cast<CCMenuItem *>(child);
+      if (!item || item == btn || !item->isVisible())
+        continue;
+
+      CCSize size = item->getContentSize();
+      CCPoint lo = item->convertToWorldSpace({0.f, 0.f});
+      CCPoint hi = item->convertToWorldSpace({size.width, size.height});
+
+      float centerX = (lo.x + hi.x) / 2.f;
+      float bottom = std::min(lo.y, hi.y);
+
+      if (centerX < winSize.width * 0.8f)
+        continue;
+
+      if (!found || bottom < lowestBottom) {
+        found = true;
+        lowestBottom = bottom;
+        columnX = centerX;
+      }
+    }
+  }
+
+  if (!found)
+    return false;
+
+  float ownHeight = btn->getContentSize().height * btn->getScale();
+  CCPoint world = {columnX, lowestBottom - 4.f - ownHeight / 2.f};
+
+  btn->setPosition(menu->convertToNodeSpace(world));
+  return true;
+}
+
 class $modify(PauseLayer) {
   void customSetup() {
     PauseLayer::customSetup();
@@ -144,13 +207,16 @@ class $modify(PauseLayer) {
 
     btn->setID("whitebot-pause-button"_spr);
 
-    if (CCNode *menu = this->getChildByID("right-button-menu")) {
+    // Đảm bảo node-ids đã gán ID cho layer này (an toàn nếu đã gán rồi).
+    NodeIDs::provideFor(this);
+
+    if (CCNode *menu = this->getChildByIDRecursive("right-button-menu")) {
       menu->addChild(btn);
       menu->updateLayout();
       return;
     }
 
-    // Fallback: menu riêng, đặt theo winSize (không dùng toạ độ cứng).
+    // Fallback: menu riêng, xếp ngay dưới cột nút bên phải.
     auto winSize = CCDirector::sharedDirector()->getWinSize();
 
     CCMenu *fallback = CCMenu::create();
@@ -158,8 +224,12 @@ class $modify(PauseLayer) {
     fallback->setPosition({0.f, 0.f});
     this->addChild(fallback);
 
-    btn->setPosition({winSize.width - 35.f, 35.f});
     fallback->addChild(btn);
+
+    if (!placeUnderRightColumn(this, fallback, btn)) {
+      // Không có nút nào ở cột phải: đặt ở phía trên bên phải, dưới góc.
+      btn->setPosition({winSize.width - 35.f, winSize.height - 140.f});
+    }
   }
 };
 
@@ -168,11 +238,18 @@ class $modify(PauseLayer) {
 //
 // Nút dạng chữ + icon (giống Tinker), nằm trong cột nút bên phải của
 // editor pause (Settings, Export, Editor SFX, ..., Tinker).
-// Dùng customSetup để chắc chắn các menu đã được tạo xong.
+//
+// Hook init() (không phải customSetup): sau khi init gốc xong thì layer đã
+// đầy đủ, và node-ids gán ID "settings-menu" ở hook init của nó -- hook này
+// có thể chạy sau mình, nên gọi NodeIDs::provideFor(this) để chắc chắn ID đã
+// có (trước đây ID chưa có -> rơi vào fallback, nút to và chồng lên UI).
 // ====================================================================
 class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
-  void customSetup() {
-    EditorPauseLayer::customSetup();
+  bool init(LevelEditorLayer *editor) {
+    if (!EditorPauseLayer::init(editor))
+      return false;
+
+    NodeIDs::provideFor(this);
 
     // cột nút bên phải; thử vài ID vì tuỳ phiên bản GD / node-ids
     CCNode *menu = this->getChildByID("settings-menu");
@@ -185,7 +262,7 @@ class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
         "GJ_button_04.png", 30.f, 0.5f);
 
     if (!sprite)
-      return;
+      return true;
 
     // icon bên phải giống Tinker
     if (auto *icon =
@@ -204,10 +281,11 @@ class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
     if (menu) {
       menu->addChild(btn);
       menu->updateLayout(); // để layout tự xếp nút xuống cuối cột
-      return;
+      return true;
     }
 
-    // Fallback: menu riêng ở cạnh phải, theo winSize.
+    // Fallback: menu riêng ở cạnh phải. Menu riêng không có layout tự co nên
+    // phải tự thu nhỏ nút (130 đơn vị là rất to), rồi xếp dưới cột nút phải.
     auto winSize = CCDirector::sharedDirector()->getWinSize();
 
     CCMenu *fallback = CCMenu::create();
@@ -215,8 +293,14 @@ class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
     fallback->setPosition({0.f, 0.f});
     this->addChild(fallback);
 
-    btn->setPosition({winSize.width - 70.f, 40.f});
+    btn->setScale(72.f / btn->getContentSize().width);
     fallback->addChild(btn);
+
+    if (!placeUnderRightColumn(this, fallback, btn)) {
+      btn->setPosition({winSize.width - 50.f, winSize.height - 60.f});
+    }
+
+    return true;
   }
 };
 
