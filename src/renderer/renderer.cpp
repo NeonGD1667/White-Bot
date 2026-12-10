@@ -672,10 +672,16 @@ void Renderer::start() {
       auto res = wbffmpeg::Mixer::mixVideoAudio(
     path, file, wbfs::toStd(tempPath)
 );
-      log::debug("XD");
       if (res.isErr()) {
-        Loader::get()->queueInMainThread([] {
-          FLAlertLayer::create("Error", "FFmpeg failed to add audio: ", "Ok")
+        // Show (and log) the real reason; the message used to end right after the colon.
+        std::string error = std::string(res.unwrapErr());
+        log::error("FFmpeg failed to add audio (audio '{}', video '{}'): {}",
+                   file, path, error);
+
+        Loader::get()->queueInMainThread([error] {
+          FLAlertLayer::create(
+              "Error", fmt::format("FFmpeg failed to add audio:\n{}", error),
+              "Ok")
               ->show();
         });
         return;
