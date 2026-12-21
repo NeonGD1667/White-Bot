@@ -222,39 +222,49 @@ BEGIN_FFMPEG_NAMESPACE_V
 
         auto resampled = resampledRes.unwrap();
 
-        outputAudioStream->codecpar->codec_tag = 0;
-        outputAudioStream->codecpar->codec_type = AVMEDIA_TYPE_AUDIO;
-        outputAudioStream->codecpar->sample_rate = sampleRate;
-        av_channel_layout_default(&outputAudioStream->codecpar->ch_layout, channels);
-        outputAudioStream->codecpar->codec_id = AV_CODEC_ID_AAC;
-        outputAudioStream->codecpar->bit_rate = 128000;
-        outputAudioStream->codecpar->format = AVSampleFormat::AV_SAMPLE_FMT_FLTP;
-        outputAudioStream->codecpar->frame_size = frameSize;
-        outputAudioStream->time_base = AVRational{1, static_cast<int>(sampleRate)};
+        // Audio encoder: always AAC for MP4 mux (do NOT read codec_id from a
+        // freshly allocated stream — it is unset and avcodec_find_encoder fails → silent/no mix).
+        const AVCodec* audioCodec = avcodec_find_encoder(AV_CODEC_ID_AAC);
+        if (!audioCodec)
+            return geode::Err("AAC encoder not found (libavcodec build without AAC).");
 
-        outputFormatContext->audio_codec = avcodec_find_encoder(AV_CODEC_ID_AAC);
-        outputFormatContext->audio_codec_id = AV_CODEC_ID_AAC;
-        outputFormatContext->bit_rate = 128000;
+        AVCodecContext* audio_codec_context_encoder = avcodec_alloc_context3(audioCodec);
+        if (!audio_codec_context_encoder)
+            return geode::Err("Failed to allocate AAC encoder context.");
 
-        AVCodecParameters *videoCodecParams = outputAudioStream->codecpar;
-	    const AVCodec *audioCodec = avcodec_find_encoder(videoCodecParams->codec_id);
-        AVCodecContext *audio_codec_context_encoder = avcodec_alloc_context3(audioCodec);
-
-        if (ret = avcodec_parameters_to_context(audio_codec_context_encoder, videoCodecParams); ret < 0)
-            return geode::Err("Could not copy codec parameters to codec context: " + utils::getErrorString(ret));
-
-        audio_codec_context_encoder->sample_rate = sampleRate;
-        audio_codec_context_encoder->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
-        audio_codec_context_encoder->sample_fmt = audioCodec->sample_fmts ? audioCodec->sample_fmts[0] : AV_SAMPLE_FMT_FLTP;
+        audio_codec_context_encoder->codec_id = AV_CODEC_ID_AAC;
+        audio_codec_context_encoder->codec_type = AVMEDIA_TYPE_AUDIO;
+        audio_codec_context_encoder->sample_rate = static_cast<int>(sampleRate);
+        audio_codec_context_encoder->bit_rate = 128000;
+        av_channel_layout_default(&audio_codec_context_encoder->ch_layout, channels);
+        // Prefer planar float if listed; else first advertised sample format
+        audio_codec_context_encoder->sample_fmt = AV_SAMPLE_FMT_FLTP;
+        if (audioCodec->sample_fmts) {
+            audio_codec_context_encoder->sample_fmt = audioCodec->sample_fmts[0];
+            for (int i = 0; audioCodec->sample_fmts[i] != AV_SAMPLE_FMT_NONE; ++i) {
+                if (audioCodec->sample_fmts[i] == AV_SAMPLE_FMT_FLTP) {
+                    audio_codec_context_encoder->sample_fmt = AV_SAMPLE_FMT_FLTP;
+                    break;
+                }
+            }
+        }
         audio_codec_context_encoder->time_base = AVRational{1, static_cast<int>(sampleRate)};
+        audio_codec_context_encoder->frame_size = frameSize;
 
         if (outputFormatContext->oformat->flags & AVFMT_GLOBALHEADER)
             audio_codec_context_encoder->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
 
         ret = avcodec_open2(audio_codec_context_encoder, audioCodec, nullptr);
         if (ret < 0)
-            return geode::Err("Could not open encoder: " + utils::getErrorString(ret));
-        avcodec_parameters_from_context(outputAudioStream->codecpar, audio_codec_context_encoder);
+            return geode::Err("Could not open AAC encoder: " + utils::getErrorString(ret));
+
+        if (ret = avcodec_parameters_from_context(outputAudioStream->codecpar, audio_codec_context_encoder); ret < 0)
+            return geode::Err("Could not copy AAC params to stream: " + utils::getErrorString(ret));
+        outputAudioStream->codecpar->codec_tag = 0;
+        outputAudioStream->time_base = audio_codec_context_encoder->time_base;
+
+        outputFormatContext->audio_codec = audioCodec;
+        outputFormatContext->audio_codec_id = AV_CODEC_ID_AAC;
 
         if (!(outputFormatContext->oformat->flags & AVFMT_NOFILE)) {
             if (ret = avio_open(&outputFormatContext->pb, outputMp4File.string().c_str(), AVIO_FLAG_WRITE); ret < 0) {
