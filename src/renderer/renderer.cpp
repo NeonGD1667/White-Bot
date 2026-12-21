@@ -1,3 +1,5 @@
+#include <cstring>
+#include "utils/safe_parse.hpp"
 #include "../includes.hpp"
 #include "../ui/game_ui.hpp"
 #include "../utils/subprocess.hpp"
@@ -299,7 +301,8 @@ void Renderer::start() {
   Mod *mod = Mod::get();
   fmod = FMODAudioEngine::sharedEngine();
 
-  fps = std::stoi(mod->getSavedValue<std::string>("render_fps"));
+  if (auto v = wb::parseInt(mod->getSavedValue<std::string>("render_fps"), 1, 1000)) fps = *v;
+  else { log::warn("render_fps invalid"); fps = 60; }
   codec = mod->getSavedValue<std::string>("render_codec");
   bitrate = mod->getSavedValue<std::string>("render_bitrate") + "M";
   extraArgs = mod->getSavedValue<std::string>("render_args");
@@ -350,6 +353,24 @@ void Renderer::start() {
   usingAggressivePresets =
       mod->getSettingValue<bool>("homeless_aggressive_presets");
   usingManualVFlip = mod->getSettingValue<bool>("homeless_vflip_manual");
+  usingZeroCopy = mod->getSettingValue<bool>("homeless_zero_copy");
+
+  // Zero-copy path: require PBO capture + prefer GPU encode, skip CPU vflip filter when possible
+  if (usingZeroCopy) {
+    renderer.usingPBOs = true;
+    usingMultithreading = true;
+    usingManualVFlip = true; // flip once while mapping PBO — skip FFmpeg vflip filter
+    framePool.clear();
+    frameBytes = 0;
+    if (hwAccel == "CPU") {
+      hwAccel = "NVIDIA (NVENC)";
+      codec = "h264_nvenc";
+      log::info("Zero-copy: auto-selected NVENC + triple-PBO capture");
+    } else {
+      log::info("Zero-copy: PBO={} HW={} codec={}",
+                renderer.usingPBOs, hwAccel, codec);
+    }
+  }
 
   if (mod->getSavedValue<bool>("render_only_song"))
     audioMode = AudioMode::Song;
@@ -369,8 +390,10 @@ void Renderer::start() {
        filename)
           .string();
 
-  width = std::stoi(mod->getSavedValue<std::string>("render_width2"));
-  height = std::stoi(mod->getSavedValue<std::string>("render_height"));
+  if (auto v = wb::parseInt(mod->getSavedValue<std::string>("render_width2"), 16, 16384)) width = *v;
+  else { log::warn("render_width invalid"); width = 1920; }
+  if (auto v = wb::parseInt(mod->getSavedValue<std::string>("render_height"), 16, 16384)) height = *v;
+  else { log::warn("render_height invalid"); height = 1080; }
 
   if (width % 2 != 0)
     width++;
@@ -401,9 +424,21 @@ void Renderer::start() {
     Macro::togglePlaying();
 
   std::string songFile = pl->m_level->getAudioFileName();
-  if (pl->m_level->m_songID == 0)
+  if (pl->m_level->m_songID == 0) {
     songFile = cocos2d::CCFileUtils::sharedFileUtils()->fullPathForFilename(
         songFile.c_str(), false);
+  }
+  // Online/Newgrounds: getAudioFileName usually returns absolute path under songs folder
+  if (!songFile.empty() && songFile.find(':') == std::string::npos && songFile[0] != '/' && songFile[0] != '\\') {
+    auto full = cocos2d::CCFileUtils::sharedFileUtils()->fullPathForFilename(
+        songFile.c_str(), false);
+    if (!full.empty())
+      songFile = full;
+  }
+  if (songFile.empty() || !asp::fs::exists(songFile)) {
+    log::warn("Render: song file missing or empty ('{}') — audio mix may be skipped",
+              songFile);
+  }
 
   float songOffset = pl->m_levelSettings->m_songOffset +
                      (fmod->m_musicOffset / 1000.f) +
@@ -439,6 +474,18 @@ void Renderer::start() {
   if (hwAccel == "NVIDIA (NVENC)") {
     settings.m_hardwareAccelerationType =
         ffmpeg::HardwareAccelerationType::CUDA;
+  } else if (hwAccel == "AMD (AMF)" || hwAccel == "Intel (QSV)") {
+    // D3D11VA device for AMF/QSV on Windows when zero-copy is requested
+    if (usingZeroCopy) {
+      settings.m_hardwareAccelerationType =
+          ffmpeg::HardwareAccelerationType::D3D11VA;
+    }
+  }
+
+  if (usingZeroCopy &&
+      settings.m_hardwareAccelerationType ==
+          ffmpeg::HardwareAccelerationType::NONE) {
+    log::warn("Zero-copy requested but no HW device selected; encoding stays on CPU");
   }
 #endif
 
@@ -586,6 +633,9 @@ void Renderer::start() {
         else
           process.m_stdin.write(frame.data(), frame.size());
 #endif
+        // Return buffer to pool (zero-copy path)
+        if (usingZeroCopy || usingMultithreading)
+          releaseFrameBuffer(std::move(frame));
       } else {
         // If the queue is empty, wait slightly before checking again
         if (usingMultithreading) {
@@ -902,15 +952,17 @@ void MyRenderTexture::begin() {
 
     if (usingPBOs) {
 #ifndef GEODE_IS_MOBILE
-      glGenBuffers(2, pbo);
-      for (int i = 0; i < 2; i++) {
+      glGenBuffers(kPboCount, pbo);
+      size_t const bytes = static_cast<size_t>(width) * height * 3;
+      for (int i = 0; i < kPboCount; i++) {
         glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[i]);
-        glBufferData(GL_PIXEL_PACK_BUFFER, width * height * 3, 0,
+        glBufferData(GL_PIXEL_PACK_BUFFER, static_cast<GLsizeiptr>(bytes), 0,
                      GL_STREAM_READ);
       }
       glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
       pboIndex = 0;
-      nextPboIndex = 1;
+      mapIndex = kPboCount - 1; // map the oldest slot
+      pboWarmup = 0;
 #endif
     }
 
@@ -944,15 +996,17 @@ void MyRenderTexture::begin() {
     glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, old_fbo);
 
     if (usingPBOs) {
-      glGenBuffers(2, pbo);
-      for (int i = 0; i < 2; i++) {
+      glGenBuffers(kPboCount, pbo);
+      size_t const bytes = static_cast<size_t>(width) * height * 3;
+      for (int i = 0; i < kPboCount; i++) {
         glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[i]);
-        glBufferData(GL_PIXEL_PACK_BUFFER, width * height * 3, 0,
+        glBufferData(GL_PIXEL_PACK_BUFFER, static_cast<GLsizeiptr>(bytes), 0,
                      GL_STREAM_READ);
       }
       glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
       pboIndex = 0;
-      nextPboIndex = 1;
+      mapIndex = kPboCount - 1;
+      pboWarmup = 0;
     }
   }
 #else
@@ -960,8 +1014,20 @@ void MyRenderTexture::begin() {
 #endif
 }
 
+static void copyOrFlipRGB(GLubyte const* src, uint8_t* dst,
+                          unsigned width, unsigned height, bool flip) {
+  size_t const row = static_cast<size_t>(width) * 3;
+  size_t const total = row * height;
+  if (!flip) {
+    std::memcpy(dst, src, total);
+    return;
+  }
+  for (unsigned y = 0; y < height; ++y)
+    std::memcpy(dst + y * row, src + (height - 1 - y) * row, row);
+}
+
 void MyRenderTexture::capture(std::mutex &lock, std::vector<uint8_t> &data,
-                              volatile bool &hasData) {
+                              volatile bool &hasData, bool flipVertical) {
   CCDirector *director = CCDirector::sharedDirector();
   PlayLayer *pl = PlayLayer::get();
 
@@ -977,31 +1043,60 @@ void MyRenderTexture::capture(std::mutex &lock, std::vector<uint8_t> &data,
 
     if (usingPBOs) {
 #ifndef GEODE_IS_MOBILE
-      // Read into current PBO
+      // Issue async read into the current pack buffer
       glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[pboIndex]);
       glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, 0);
 
-      // Read from next PBO (which has the previous frame)
-      glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[nextPboIndex]);
-      GLubyte *src = (GLubyte *)glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY);
+      // Map the oldest PBO (2 frames behind with triple-buffer)
+      glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[mapIndex]);
+      GLubyte *src = static_cast<GLubyte *>(
+          glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY));
       if (src) {
-        memcpy(data.data(), src, width * height * 3);
-        hasData = true;
+        if (pboWarmup >= kPboCount - 1) {
+          if (data.size() < static_cast<size_t>(width) * height * 3)
+            data.resize(static_cast<size_t>(width) * height * 3);
+          copyOrFlipRGB(src, data.data(), width, height, flipVertical);
+          hasData = true;
+        }
         glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
       }
       glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
-      // Swap indices
-      pboIndex = (pboIndex + 1) % 2;
-      nextPboIndex = (pboIndex + 1) % 2;
+      if (pboWarmup < kPboCount)
+        ++pboWarmup;
+      // Rotate: mapIndex trails write index by (kPboCount-1)
+      pboIndex = (pboIndex + 1) % kPboCount;
+      mapIndex = (pboIndex + 1) % kPboCount;
 #else
-      // Mobile (OpenGL ES) không có PBO: đọc trực tiếp.
       hasData = true;
       readPixelsRGB24(width, height, data);
+      if (flipVertical && hasData) {
+        // rare mobile path: in-place row swap via temp row
+        size_t row = static_cast<size_t>(width) * 3;
+        std::vector<uint8_t> tmp(row);
+        for (unsigned y = 0; y < height / 2; ++y) {
+          auto* a = data.data() + y * row;
+          auto* b = data.data() + (height - 1 - y) * row;
+          std::memcpy(tmp.data(), a, row);
+          std::memcpy(a, b, row);
+          std::memcpy(b, tmp.data(), row);
+        }
+      }
 #endif
     } else {
       hasData = true;
       readPixelsRGB24(width, height, data);
+      if (flipVertical && hasData) {
+        size_t row = static_cast<size_t>(width) * 3;
+        std::vector<uint8_t> tmp(row);
+        for (unsigned y = 0; y < height / 2; ++y) {
+          auto* a = data.data() + y * row;
+          auto* b = data.data() + (height - 1 - y) * row;
+          std::memcpy(tmp.data(), a, row);
+          std::memcpy(a, b, row);
+          std::memcpy(b, tmp.data(), row);
+        }
+      }
     }
 
     lock.unlock();
@@ -1020,23 +1115,27 @@ void MyRenderTexture::capture(std::mutex &lock, std::vector<uint8_t> &data,
     lock.lock();
 
     if (usingPBOs) {
-      // Read into current PBO
       glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[pboIndex]);
       glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, 0);
 
-      // Read from next PBO (which has the previous frame)
-      glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[nextPboIndex]);
-      GLubyte *src = (GLubyte *)glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY);
+      glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[mapIndex]);
+      GLubyte *src = static_cast<GLubyte *>(
+          glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY));
       if (src) {
-        memcpy(data.data(), src, width * height * 3);
-        hasData = true;
+        if (pboWarmup >= kPboCount - 1) {
+          if (data.size() < static_cast<size_t>(width) * height * 3)
+            data.resize(static_cast<size_t>(width) * height * 3);
+          copyOrFlipRGB(src, data.data(), width, height, flipVertical);
+          hasData = true;
+        }
         glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
       }
       glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
-      // Swap indices
-      pboIndex = (pboIndex + 1) % 2;
-      nextPboIndex = (pboIndex + 1) % 2;
+      if (pboWarmup < kPboCount)
+        ++pboWarmup;
+      pboIndex = (pboIndex + 1) % kPboCount;
+      mapIndex = (pboIndex + 1) % kPboCount;
     } else {
       hasData = true;
       glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, data.data());
@@ -1052,61 +1151,55 @@ void MyRenderTexture::capture(std::mutex &lock, std::vector<uint8_t> &data,
 #endif
 }
 
+std::vector<uint8_t> Renderer::acquireFrameBuffer() {
+  frameBytes = static_cast<size_t>(width) * height * 3;
+  lock.lock();
+  if (!framePool.empty()) {
+    auto buf = std::move(framePool.back());
+    framePool.pop_back();
+    lock.unlock();
+    if (buf.size() != frameBytes)
+      buf.assign(frameBytes, 0);
+    return buf;
+  }
+  lock.unlock();
+  return std::vector<uint8_t>(frameBytes, 0);
+}
+
+void Renderer::releaseFrameBuffer(std::vector<uint8_t>&& buf) {
+  if (buf.empty()) return;
+  lock.lock();
+  if (framePool.size() < 8)
+    framePool.push_back(std::move(buf));
+  lock.unlock();
+}
+
 void Renderer::captureFrame() {
+  bool const flip = usingManualVFlip;
+
   if (usingMultithreading) {
-    // Prevent RAM from filling up if FFmpeg is significantly slower
-    while (frameQueue.size() > 30 && recording) {
+    // Bound queue depth; tighter when zero-copy to keep latency low
+    size_t const maxQ = usingZeroCopy ? 12u : 30u;
+    while (frameQueue.size() > maxQ && recording) {
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
-    // Use a temporary buffer so we can push it quickly
-    std::vector<uint8_t> tempFrame(width * height * 3, 0);
+    auto tempFrame = acquireFrameBuffer();
     bool tempHasData = false;
-
-    if (usingManualVFlip) {
-      // We need an intermediate buffer if flipping manually
-      // because renderer.capture calls glReadPixels which fills a contiguous
-      // buffer.
-      std::vector<uint8_t> rawBuffer(width * height * 3, 0);
-      renderer.capture(lock, rawBuffer, tempHasData);
-
-      if (tempHasData) {
-        // Manual VFlip row by row
-        size_t rowSize = width * 3;
-        for (size_t y = 0; y < height; y++) {
-          memcpy(tempFrame.data() + y * rowSize,
-                 rawBuffer.data() + (height - 1 - y) * rowSize, rowSize);
-        }
-      }
-    } else {
-      renderer.capture(lock, tempFrame, tempHasData);
-    }
+    // Flip happens inside PBO map copy — no second full-frame buffer
+    renderer.capture(lock, tempFrame, tempHasData, flip);
 
     if (tempHasData) {
       lock.lock();
       frameQueue.push(std::move(tempFrame));
       lock.unlock();
+    } else {
+      releaseFrameBuffer(std::move(tempFrame));
     }
   } else {
     while (frameHasData) {
     }
-
-    if (usingManualVFlip) {
-      std::vector<uint8_t> rawBuffer(width * height * 3, 0);
-      bool tempHasData = false;
-      renderer.capture(lock, rawBuffer, tempHasData);
-
-      if (tempHasData) {
-        size_t rowSize = width * 3;
-        for (size_t y = 0; y < height; y++) {
-          memcpy(currentFrame.data() + y * rowSize,
-                 rawBuffer.data() + (height - 1 - y) * rowSize, rowSize);
-        }
-        frameHasData = true;
-      }
-    } else {
-      renderer.capture(lock, currentFrame, frameHasData);
-    }
+    renderer.capture(lock, currentFrame, frameHasData, flip);
   }
 }
 
