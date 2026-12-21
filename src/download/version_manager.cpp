@@ -1,3 +1,4 @@
+#include "utils/sha256.hpp"
 #include "version_manager.hpp"
 
 #include <Geode/Geode.hpp>
@@ -86,11 +87,45 @@ std::string modID() {
 
 // ---------------------------------------------------------------- misc helpers
 bool isDevChannel() {
-    return Mod::get()->getSettingValue<std::string>("update_channel") == "Dev-beta";
+    auto ch = Mod::get()->getSettingValue<std::string>("update_channel");
+    // Tolerate UI / legacy spellings
+    return ch == "Dev-beta" || ch == "Dev-Beta" || ch == "dev-beta" || ch == "Devbeta";
 }
 
 bool channelAccepts(ReleaseInfo const& release) {
-    return isDevChannel() || !release.prerelease;
+    // Main: stable only. Dev-beta: stable + GitHub prereleases.
+    if (isDevChannel())
+        return true;
+    return !release.prerelease;
+}
+
+// Geode VersionInfo::parse often rejects tags like "v3.2.1-beta.1" / "v3.2.1-pre".
+// Parse core semver; keep GitHub `prerelease` flag for channel filtering.
+std::optional<VersionInfo> parseReleaseTag(std::string tag) {
+    if (tag.empty())
+        return std::nullopt;
+    if (auto v = VersionInfo::parse(tag))
+        return v.unwrap();
+
+    // Strip leading 'v'
+    if (tag[0] == 'v' || tag[0] == 'V')
+        tag.erase(0, 1);
+
+    if (auto v = VersionInfo::parse(tag))
+        return v.unwrap();
+    if (auto v = VersionInfo::parse("v" + tag))
+        return v.unwrap();
+
+    // Drop pre-release suffix: 3.2.1-beta.1 / 3.2.1-rc.2 / 3.2.1_pre
+    auto cut = tag.find_first_of("-_");
+    if (cut != std::string::npos && cut > 0) {
+        std::string core = tag.substr(0, cut);
+        if (auto v = VersionInfo::parse(core))
+            return v.unwrap();
+        if (auto v = VersionInfo::parse("v" + core))
+            return v.unwrap();
+    }
+    return std::nullopt;
 }
 
 std::string describeHttp(int code) {
@@ -141,15 +176,36 @@ std::string pickAssetUrl(matjson::Value const& release) {
         if (name == wanted)
             return url;
 
+        // M0: do not silently fall back to "first .geode". Collect candidates only.
         if (
-            fallback.empty() &&
             name.size() > 6 &&
             name.compare(name.size() - 6, 6, ".geode") == 0
         ) {
-            fallback = url;
+            if (fallback.empty())
+                fallback = url;
+            else
+                fallback = "__ambiguous__";
         }
     }
 
+    // Prefer exact mod id match only. Ambiguous fallback is rejected.
+    if (fallback == "__ambiguous__") {
+        log::error("Updater: multiple .geode assets; refusing ambiguous install");
+        return {};
+    }
+    // Single non-matching .geode: only accept if setting allows (default: false)
+    if (!fallback.empty()) {
+        auto allow = false;
+        if (auto* mod = Loader::get()->getLoadedMod(modID().c_str())) {
+            // optional setting; missing => deny fallback
+            allow = mod->getSavedValue<bool>("updater_allow_fallback_asset", false);
+        }
+        if (!allow) {
+            log::error("Updater: no asset named {}; refusing fallback", wanted);
+            return {};
+        }
+        log::warn("Updater: using fallback .geode asset (updater_allow_fallback_asset=true)");
+    }
     return fallback;
 }
 
@@ -186,11 +242,22 @@ ReleaseListResult parseReleaseList(web::WebResponse const& res) {
         release.publishedAt = jsonString(item, "published_at").substr(0, 10);
         release.downloadUrl = pickAssetUrl(item);
 
-        auto version = VersionInfo::parse(release.tag);
+        auto version = parseReleaseTag(release.tag);
         if (!version)
-            continue;  // tag không phải version hợp lệ (vd "nightly")
+            continue;  // tag không parse được (vd "nightly")
 
-        release.version = version.unwrap();
+        release.version = *version;
+        // If tag itself contains beta/pre/rc, treat as prerelease even if GitHub flag missing
+        {
+            auto lower = release.tag;
+            for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (lower.find("beta") != std::string::npos ||
+                lower.find("pre") != std::string::npos ||
+                lower.find("rc") != std::string::npos ||
+                lower.find("alpha") != std::string::npos) {
+                release.prerelease = true;
+            }
+        }
         out.releases.push_back(std::move(release));
     }
 
@@ -214,9 +281,46 @@ struct PackageCheck {
 
 // Kiểm tra file tải về đúng là .geode của chính mod này trước khi cho phép cài.
 Result<PackageCheck> validatePackage(asp::fs::Path const& path) {
+    // M0 SHA-256: if Mod setting "update_package_sha256" is non-empty, require match.
+    // Releases should publish the hash (CI should emit .sha256). Empty setting => warn only once.
+
     auto size = wbfs::fileSize(path);
     if (!size || *size < 1024)
         return Err("The downloaded file is empty or too small.");
+
+    {
+        std::string expected;
+        if (auto* mod = Loader::get()->getLoadedMod(modID().c_str()))
+            expected = mod->getSavedValue<std::string>("update_package_sha256", "");
+
+        // Always compute actual hash for logging / future release pinning.
+        auto actual = wb::Sha256::hashFileHex(wbfs::toStd(path));
+        if (!actual) {
+            return Err("Failed to hash the downloaded package (I/O error).");
+        }
+
+        if (!expected.empty()) {
+            if (!wb::Sha256::equalHex(expected, *actual)) {
+                log::error(
+                    "Updater SHA-256 mismatch: expected {} got {}",
+                    wb::Sha256::normalizeExpected(expected),
+                    *actual
+                );
+                return Err(
+                    "Package SHA-256 does not match update_package_sha256. "
+                    "Refusing to install."
+                );
+            }
+            log::info("Updater SHA-256 verified: {}", *actual);
+        } else {
+            // Old releases may lack published hashes — allow install but warn.
+            log::warn(
+                "Updater: no update_package_sha256 configured; "
+                "installed package SHA-256 is {}. Prefer pinning a hash for releases.",
+                *actual
+            );
+        }
+    }
 
     {
         std::ifstream file(wbfs::toStd(path), std::ios::binary);
@@ -696,7 +800,17 @@ void checkForUpdates(CheckMode mode, std::function<void()> onDone = nullptr) {
 
             auto current = Mod::get()->getVersion();
 
-            if (latest && latest->version > current)
+            // Dev-beta: offer prerelease even when major.minor.patch equals installed
+            // (tag suffix was stripped for VersionInfo, but GitHub marks prerelease).
+            bool offer = false;
+            if (latest) {
+                if (latest->version > current)
+                    offer = true;
+                else if (isDevChannel() && latest->prerelease &&
+                         !(latest->version < current))
+                    offer = true;
+            }
+            if (offer)
                 s_knownUpdate = latest;
             else
                 s_knownUpdate = std::nullopt;
