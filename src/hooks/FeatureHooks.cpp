@@ -36,7 +36,8 @@ class $modify(WBFeatPlayLayer, PlayLayer) {
 class $modify(WBFeatBaseLayer, GJBaseGameLayer) {
     void processCommands(float dt, bool isHalfTick, bool isLastTick) {
         GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
-        if (PlayLayer::get() == this) {
+        // Compare via common base type: this is GJBaseGameLayer*; PlayLayer inherits it.
+        if (static_cast<GJBaseGameLayer*>(PlayLayer::get()) == this) {
             int frame = Global::getCurrentFrame();
             FeatureManager::get().onProcessCommands(this, frame);
         }

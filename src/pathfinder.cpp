@@ -15,6 +15,9 @@
 #include <cstdio>
 #endif
 
+// Forward declaration: defined later in this TU (static).
+static void pathfinderMaybeAutoCheckpoint(PlayLayer* pl, int frame);
+
 namespace {
 std::string getTimeString() {
   auto now = std::chrono::system_clock::now();

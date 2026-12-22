@@ -3,6 +3,7 @@
 
 #include <Geode/binding/LevelEditorLayer.hpp>
 #include <Geode/modify/CCTextInputNode.hpp>
+#include "utils/safe_parse.hpp"
 
 #ifdef GEODE_IS_WINDOWS
 // #include <geode.custom-keybinds/include/Keybinds.hpp> // incompatible with

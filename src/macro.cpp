@@ -1,4 +1,5 @@
 #include "includes.hpp"
+#include "utils/safe_parse.hpp"
 #include "ui/game_ui.hpp"
 #include "ui/record_layer.hpp"
 
@@ -116,6 +117,8 @@ void Macro::autoSave(GJGameLevel* level, int number) {
         GJAccountManager::sharedState()
             ? GJAccountManager::sharedState()->m_username
             : "";
+
+    auto& g = Global::get();
 
     // Long macros (4+ minutes): Hydro. Otherwise WBR (compact + frame fixes).
     float fps = g.macro.framerate > 1.f ? g.macro.framerate : 240.f;
