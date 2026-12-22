@@ -10,7 +10,7 @@
     "id": "homeless.white-bot",
     "name": "White Bot",
     "developer": "Homeless Team",
-    "description": "Ultimate Bot for GD \u2013 v4 (Feature system, AutoStraightFly, AutoWaveSpam)",
+    "description": "Ultimate Bot for GD",
     "settings": {
         "button-setting": {
             "type": "custom:button",
