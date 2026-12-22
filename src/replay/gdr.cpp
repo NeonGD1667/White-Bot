@@ -8,6 +8,7 @@
 //   5. codec registry, detection, public API, file I/O
 #include "gdr.hpp"
 
+#include "utils/safe_parse.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -1708,12 +1709,7 @@ void parseSimpleFrameString(Format f, const json& v, Vec2& out) {
         const std::string item = s.substr(start, e == std::string::npos ? std::string::npos : e - start);
         if (i >= 1) {
             float val = 0.f;
-            try {
-                std::size_t used = 0;
-                val = std::stof(item, &used);
-            } catch (...) {
-                val = 0.f;
-            }
+val = wb::parseFloat(item).value_or(0.f);
             (i == 1 ? out.x : out.y) = val;
         }
         if (e == std::string::npos) break;

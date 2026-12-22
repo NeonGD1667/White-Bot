@@ -1,0 +1,15 @@
+White Bot
+Copyright (c) Homeless Team and contributors
+
+This product may include software developed by third parties. Attribution and
+license texts for redistributed components must be preserved.
+
+Notable third-party components (non-exhaustive):
+
+- XDBot-derived concepts/code paths as credited by the project maintainers
+- FFmpeg and associated codecs (see DEPENDENCIES.md for the linked package)
+- nlohmann JSON (vendored)
+- SLC replay library (vendored; license clarification tracked in OPEN_QUESTIONS.md)
+
+For GPL/AGPL obligations of the linked FFmpeg package and of White Bot’s own
+LICENSE file, consult counsel and the project owner before redistribution.

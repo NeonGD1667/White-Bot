@@ -52,7 +52,7 @@ protected:
             m_mainLayer->getChildByID("step-shift-input"))) {
       if (std::string(input->getString()) != "") {
         Global::get().mod->setSavedValue(
-            m_configKey, static_cast<int64_t>(std::stoi(input->getString())));
+            m_configKey, static_cast<int64_t>(wb::parseInt(input->getString()).value_or(0)));
       }
     }
     geode::Popup::onClose(sender);

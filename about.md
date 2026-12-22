@@ -27,6 +27,6 @@ Please respect the original license of XDBot and any third-party libraries used 
 
 License
 
-This project is licensed under the Apache License 2.0.
+This project is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 
 See the "LICENSE" file for the full license text.

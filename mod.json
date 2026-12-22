@@ -1,16 +1,16 @@
 {
-    "geode": "6.0.0",
+    "geode": "6.1.0",
     "gd": {
         "win": "2.2091",
         "android": "2.2091",
-        "mac" : "2.2091",
+        "mac": "2.2091",
         "ios": "2.2091"
     },
-    "version": "v3.2.0",
+    "version": "v4.0.0",
     "id": "homeless.white-bot",
     "name": "White Bot",
     "developer": "Homeless Team",
-    "description": "Ultimate Bot for GD",
+    "description": "Ultimate Bot for GD \u2013 v4 (Feature system, AutoStraightFly, AutoWaveSpam)",
     "settings": {
         "button-setting": {
             "type": "custom:button",
@@ -260,18 +260,33 @@
                 "ios"
             ]
         },
-  "default_macro_format": {
-    "type": "string",
-    "name": "Default Macro Format",
-    "description": "Format preselected in the Save Macro menu. WBR is the new compact White Bot format; GDR2 and GDR are compatible with other bots.",
-    "default": "WBR",
-    "one-of": ["WBR", "GDR2", "GDR", "GDR JSON", "SLC2", "SLC3"]
-},
+        "default_macro_format": {
+            "type": "string",
+            "name": "Default Macro Format",
+            "description": "Format preselected in the Save Macro menu. Hydro is recommended for long macros (4+ minutes). WBR is compact for normal use; GDR2/GDR interop with other bots.",
+            "default": "WBR",
+            "one-of": [
+                "WBR",
+                "Hydro",
+                "Oxy",
+                "GDR2",
+                "GDR",
+                "GDR JSON",
+                "SLC2",
+                "SLC3"
+            ]
+        },
         "macro_index_url": {
             "name": "Macro Index URL",
             "description": "URL to the macro index JSON file. Change to a custom index if self-hosting.",
             "type": "string",
             "default": "https://raw.githubusercontent.com/Homeless-Team/dll-bot-macro-index/main/index.json"
+        },
+        "seasonal_logo": {
+            "type": "bool",
+            "name": "Seasonal Play Logo",
+            "description": "Replace the main menu Play button with a seasonal White Bot logo. Cycle button appears next to Play.",
+            "default": true
         },
         "menu-title": {
             "type": "title",
@@ -361,6 +376,54 @@
             "description": "Flips the image in code instead of using FFmpeg's video filter. Saves filtering time.",
             "type": "bool",
             "default": true
+        },
+        "auto_straight_fly": {
+            "name": "Auto Straight Fly",
+            "description": "Auto-hold to keep ship/UFO flying straighter",
+            "type": "bool",
+            "default": false
+        },
+        "auto_straight_fly_strength": {
+            "name": "Straight Fly Strength",
+            "type": "float",
+            "default": 1.0,
+            "min": 0.1,
+            "max": 3.0
+        },
+        "auto_wave_spam": {
+            "name": "Auto Wave Spam",
+            "description": "Auto spam clicks in wave mode",
+            "type": "bool",
+            "default": false
+        },
+        "auto_wave_spam_hold": {
+            "name": "Wave Spam Hold Frames",
+            "type": "int",
+            "default": 1,
+            "min": 1,
+            "max": 30
+        },
+        "auto_wave_spam_release": {
+            "name": "Wave Spam Release Frames",
+            "type": "int",
+            "default": 1,
+            "min": 1,
+            "max": 30
+        },
+        "pathfinder_auto_checkpoint": {
+            "name": "PathFinder Auto Checkpoint",
+            "description": "Place practice checkpoints while PathFinder runs (PC)",
+            "type": "bool",
+            "default": false,
+            "platforms": [
+                "win"
+            ]
+        },
+        "homeless_zero_copy": {
+            "name": "homeless: Zero-Copy Attempt",
+            "description": "Prefer GPU encoder path with minimal CPU copies when HW accel is selected. Full CUDA surface import needs matching FFmpeg build.",
+            "type": "bool",
+            "default": false
         }
     },
     "resources": {

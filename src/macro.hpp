@@ -179,6 +179,19 @@ struct Macro : wbleg::Replay<Macro, input> {
         std::string path
     );
 
+    // Hydro (.hydro) — preferred for long macros (≈4+ minutes)
+    static int saveHydro(
+        std::string author,
+        std::string desc,
+        std::string path
+    );
+
+    static int saveOxy(
+        std::string author,
+        std::string desc,
+        std::string path
+    );
+
     std::vector<std::uint8_t> exportWBR();
 
     // SLC2

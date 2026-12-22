@@ -209,7 +209,7 @@ private:
 
     if (it->is_string()) {
       try {
-        return std::stod(it->get<std::string>());
+        return wb::parseDouble(it->get<std::string>()).value_or(0.0);
       } catch (...) {
       }
     }
@@ -226,6 +226,29 @@ private:
 
     while (!url.empty() && std::isspace(static_cast<unsigned char>(url.front())))
       url.erase(url.begin());
+
+    // M0: only allow https (and file: for local indexes). Reject other schemes.
+    auto isHttps = url.rfind("https://", 0) == 0;
+    auto isFile = url.rfind("file:", 0) == 0;
+    auto isGhShort = url.rfind("https://github.com/", 0) == 0;
+    if (!url.empty() && !isHttps && !isFile) {
+      // allow bare github.com path rewrite only if already https handled below
+      if (url.rfind("http://", 0) == 0) {
+        log::warn("Macro Index: http:// rejected; use https://");
+        return {};
+      }
+      if (url.rfind("github.com/", 0) == 0)
+        url = "https://" + url;
+      else if (!(url.rfind("raw.githubusercontent.com/", 0) == 0)) {
+        // leave relative/other for resolve; if absolute non-https, clear
+        if (url.find("://") != std::string::npos) {
+          log::warn("Macro Index: unsupported URL scheme");
+          return {};
+        }
+      } else {
+        url = "https://" + url;
+      }
+    }
 
     std::string const gh = "https://github.com/";
 
@@ -252,8 +275,12 @@ private:
 
   // "macros/gdr/a.gdr" + ".../index.json" -> ".../macros/gdr/a.gdr"
   static std::string resolveUrl(std::string const &base, std::string file) {
-    if (file.rfind("http://", 0) == 0 || file.rfind("https://", 0) == 0)
+    if (file.rfind("https://", 0) == 0)
       return file;
+    if (file.rfind("http://", 0) == 0) {
+      log::warn("Macro Index: rejecting http download URL");
+      return {};
+    }
 
     auto slash = base.find_last_of('/');
     std::string dir =
@@ -729,6 +756,11 @@ private:
 
     if (!textResult) {
       failIndex("Failed to read index.");
+      return;
+    }
+
+    if (textResult.unwrap().size() > kMaxIndexJsonBytes) {
+      failIndex("Index response too large.");
       return;
     }
 

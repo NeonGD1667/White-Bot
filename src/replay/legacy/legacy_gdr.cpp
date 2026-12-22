@@ -1,3 +1,4 @@
+#include "utils/safe_parse.hpp"
 #include <Geode/Geode.hpp>
 
 #include <algorithm>
@@ -21,17 +22,9 @@ cocos2d::CCPoint dataFromString(
             break;
 
         if (i == 1) {
-            try {
-                xPos = std::stof(item);
-            } catch (...) {
-                xPos = 0.f;
-            }
+xPos = wb::parseFloat(item).value_or(0.f);
         } else if (i == 2) {
-            try {
-                yPos = std::stof(item);
-            } catch (...) {
-                yPos = 0.f;
-            }
+yPos = wb::parseFloat(item).value_or(0.f);
         }
     }
 

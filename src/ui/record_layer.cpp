@@ -1,4 +1,6 @@
+#include "utils/safe_parse.hpp"
 #include "record_layer.hpp"
+#include "wb_tab_menu.hpp"
 #include <Geode/ui/GeodeUI.hpp>
 #include "../blur.hpp"
 #include "../hacks/coin_finder.hpp"
@@ -416,6 +418,17 @@ RecordLayer *RecordLayer::openMenu(bool instant) {
   }
 #endif
 
+  // New MegaHack-style tab menu (setting classic_menu restores RecordLayer)
+  if (!g.mod->getSavedValue<bool>("classic_menu", false)) {
+    auto* neo = WbTabMenuLayer::create();
+    if (neo) {
+      neo->m_noElasticity = instant || g.speedhackEnabled;
+      neo->show();
+      g.layer = static_cast<geode::Popup*>(neo);
+      return nullptr;
+    }
+  }
+
   RecordLayer *layer = create();
 
   layer->cursorWasHidden = cursor;
@@ -692,7 +705,7 @@ void RecordLayer::textChanged(CCTextInputNode *node) {
   if (std::string_view(fpsInput->getString()) !=
           "" &&
       node == fpsInput) {
-    if (std::stoi(fpsInput->getString()) > 240)
+    if (wb::parseInt(fpsInput->getString()).value_or(0) > 240)
       return fpsInput->setString(
           mod->getSavedValue<std::string>(
                  "render_fps")
@@ -746,7 +759,7 @@ void RecordLayer::textChanged(CCTextInputNode *node) {
               value.begin(),
               value.end(),
               '.') == 2 ||
-          std::stof(value) > 10)
+          wb::parseFloat(value).value_or(0.f) > 10)
         speedhackInput->setString(
             mod->getSavedValue<std::string>(
                    "macro_speedhack")
@@ -776,7 +789,7 @@ void RecordLayer::textChanged(CCTextInputNode *node) {
               value.begin(),
               value.end(),
               '.') == 2 ||
-          std::stof(value) > 10)
+          wb::parseFloat(value).value_or(0.f) > 10)
         audioSpeedhackInput->setString(
             mod->getSavedValue<std::string>(
                    "macro_audio_speedhack")
@@ -2682,9 +2695,9 @@ void RecordLayer::checkAudioSpeedhack() {
               audioSpeedhackInput
                   ->getString()));
 
-      if (std::stof(
+      if (wb::parseFloat(
               audioSpeedhackInput
-                  ->getString()) != 1.f)
+                  ->getString()).value_or(1.f) != 1.f)
         audioSpeedhackToggle->toggle(
             true);
       else
@@ -2694,9 +2707,9 @@ void RecordLayer::checkAudioSpeedhack() {
       if (Global::get().state ==
           state::none)
         Global::updatePitch(
-            std::stof(
+            wb::parseFloat(
                 audioSpeedhackInput
-                    ->getString()));
+                    ->getString()).value_or(1.f));
     }
   }
 }

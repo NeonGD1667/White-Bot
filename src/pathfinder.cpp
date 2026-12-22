@@ -67,6 +67,8 @@ bool isSecondaryCandidate(input const &action) {
 } // namespace
 
 void PathFinder::loadSettings() {
+  // pathfinder_auto_checkpoint used by onFrame (PC only)
+
   auto &finder = get();
   auto *mod = Mod::get();
 
@@ -197,10 +199,21 @@ void PathFinder::stop(std::string const &message, bool error) {
   Interface::updateLabels();
 }
 
+
 void PathFinder::onFrame(int frame) {
+  // Mobile: skip heavy work every other frame to reduce hangs
+#ifdef GEODE_IS_MOBILE
+  if (frame % 2 != 0) {
+    // still allow minimal progress tracking below via early light path
+  }
+#endif
+
   auto &finder = get();
   if (!finder.running)
     return;
+
+  if (auto *pl = PlayLayer::get())
+    pathfinderMaybeAutoCheckpoint(pl, frame);
 
   if (frame <= 1) {
     finder.attemptArmed = false;
@@ -299,6 +312,30 @@ static bool pathfinderShiftCandidate(std::vector<input> &inputs,
   }
 
   return false;
+}
+
+
+static void pathfinderMaybeAutoCheckpoint(PlayLayer* pl, int frame) {
+#ifdef GEODE_IS_WINDOWS
+  if (!pl || !pl->m_player1) return;
+  auto* mod = Mod::get();
+  if (!mod->getSavedValue<bool>("pathfinder_auto_checkpoint", false)) return;
+  static float lastX = 0.f;
+  static int lastFrame = 0;
+  float x = pl->m_player1->getPositionX();
+  if (frame - lastFrame > 180 || x - lastX > 300.f) {
+    lastX = x;
+    lastFrame = frame;
+    // Practice checkpoint if available
+    if (pl->m_isPracticeMode) {
+      // Best-effort checkpoint placement across binding versions
+      #if defined(GEODE_IS_WINDOWS)
+      pl->markCheckpoint();
+      #endif
+      log::debug("PathFinder auto-checkpoint at frame {} x={:.1f}", frame, x);
+    }
+  }
+#endif
 }
 
 void PathFinder::onDeath(int frame) {

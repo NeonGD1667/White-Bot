@@ -117,16 +117,31 @@ void Macro::autoSave(GJGameLevel* level, int number) {
             ? GJAccountManager::sharedState()->m_username
             : "";
 
-    // Autosaves are always written as WBR (compact, CRC-checked, keeps frame fixes).
-    int result = Macro::saveWBR(
-        username,
-        fmt::format(
-            "AutoSave {} in level {}",
-            number,
-            levelname
-        ),
-        path.string()
-    );
+    // Long macros (4+ minutes): Hydro. Otherwise WBR (compact + frame fixes).
+    float fps = g.macro.framerate > 1.f ? g.macro.framerate : 240.f;
+    int last = g.macro.inputs.empty() ? 0 : g.macro.inputs.back().frame;
+    double sec = static_cast<double>(last) / static_cast<double>(fps);
+    bool preferHydro = sec >= 4.0 * 60.0;
+
+    int result = preferHydro
+        ? Macro::saveHydro(
+            username,
+            fmt::format(
+                "AutoSave {} in level {} (Hydro)",
+                number,
+                levelname
+            ),
+            path.string()
+        )
+        : Macro::saveWBR(
+            username,
+            fmt::format(
+                "AutoSave {} in level {}",
+                number,
+                levelname
+            ),
+            path.string()
+        );
 
     if (result != 0) {
         log::debug(
@@ -182,9 +197,12 @@ void Macro::tryAutosave(
     // existing name), so the old file must be removed first. The legacy .gdr name is removed too, for sessions
     // that were autosaving before the switch to WBR.
     auto previousWbr = path.string() + ".wbr";
+    auto previousHydro = path.string() + ".hydro";
 
     if (asp::fs::exists(previousWbr) && !wbfs::remove(previousWbr))
-        log::warn("Failed to remove previous autosave");
+        log::warn("Failed to remove previous autosave (.wbr)");
+    if (asp::fs::exists(previousHydro) && !wbfs::remove(previousHydro))
+        log::warn("Failed to remove previous autosave (.hydro)");
 
     wbfs::remove(path.string() + ".gdr");
 
@@ -482,6 +500,17 @@ Macro Macro::XDtoGDR(
     newMacro.description = "N/A";
     newMacro.gameVersion = GEODE_GD_VERSION;
 
+    // M0: size limit for XD imports (align with GDR-scale ceiling)
+    {
+        std::error_code ec;
+        auto sz = std::filesystem::file_size(wbfs::toStd(path), ec);
+        if (ec || sz > wb::kDefaultMaxMacroFileBytes) {
+            log::error("XD: file too large or unreadable (limit {} bytes)", wb::kDefaultMaxMacroFileBytes);
+            newMacro.description = "fail";
+            return newMacro;
+        }
+    }
+
     std::ifstream file(wbfs::toStd(path));
 
     if (!file.is_open()) {
@@ -508,22 +537,20 @@ Macro Macro::XDtoGDR(
                 fpsMultiplier = 4.f;
             }
             else {
-                int fps = std::stoi(action[0]);
+                auto fpsOpt = wb::parseInt(action[0], 1, 100000);
+                if (!fpsOpt) { log::warn("XD: bad fps"); continue; }
+                int fps = *fpsOpt;
                 fpsMultiplier = 240.f / fps;
             }
 
             continue;
         }
 
-        int frame = static_cast<int>(
-            std::round(
-                std::stoi(action[0]) *
-                fpsMultiplier
-            )
-        );
-
-        int button =
-            std::stoi(action[2]);
+        auto frameTok = wb::parseInt(action[0], 0, 100000000);
+        auto buttonTok = wb::parseInt(action[2], 0, 32);
+        if (!frameTok || !buttonTok) { log::warn("XD: bad frame/button"); continue; }
+        int frame = static_cast<int>(std::round(static_cast<float>(*frameTok) * fpsMultiplier));
+        int button = *buttonTok;
 
         bool hold =
             action[1] == "1";
@@ -544,17 +571,11 @@ Macro Macro::XDtoGDR(
             );
         }
         else if (action.size() >= 13) {
-            cocos2d::CCPoint p1Pos =
-                ccp(
-                    std::stof(action[5]),
-                    std::stof(action[6])
-                );
-
-            cocos2d::CCPoint p2Pos =
-                ccp(
-                    std::stof(action[11]),
-                    std::stof(action[12])
-                );
+            auto x1 = wb::parseFloat(action[5]); auto y1 = wb::parseFloat(action[6]);
+            auto x2 = wb::parseFloat(action[11]); auto y2 = wb::parseFloat(action[12]);
+            if (!x1||!y1||!x2||!y2) { log::warn("XD: bad coords"); continue; }
+            cocos2d::CCPoint p1Pos = ccp(*x1,*y1);
+            cocos2d::CCPoint p2Pos = ccp(*x2,*y2);
 
             newMacro.frameFixes.push_back({
                 frame,
@@ -837,6 +858,44 @@ Macro::LoadResult Macro::readFile(
     auto macro = tryImport(data, &reason);
 
     if (!macro) {
+        // Fallback: MacroFormatRegistry → MacroData → Macro
+        if (auto* fmt = MacroFormatRegistry::get().detect(path.string())) {
+            auto reg = fmt->load(path.string());
+            if (reg.isOk()) {
+                MacroData const md = reg.unwrap();
+                Macro converted;
+                converted.framerate = md.framerate > 1.f ? md.framerate : 240.f;
+                converted.inputs.clear();
+                converted.inputs.reserve(md.inputs.size());
+                for (auto const& in : md.inputs) {
+                    converted.inputs.emplace_back(
+                        static_cast<int>(in.frame),
+                        static_cast<int>(in.button ? in.button : 1),
+                        in.player2 != 0,
+                        in.down != 0
+                    );
+                }
+                if (!md.description.empty()) {
+                    // keep description in bot info name suffix if useful
+                }
+                // Append mode: stitch after current macro frame offset
+                if (Mod::get()->getSavedValue<bool>("macro_append_on_load", false) &&
+                    !g.macro.inputs.empty() && !converted.inputs.empty()) {
+                    int offset = g.macro.inputs.back().frame + 1;
+                    for (auto& in : converted.inputs)
+                        in.frame += offset;
+                    g.macro.inputs.insert(
+                        g.macro.inputs.end(),
+                        converted.inputs.begin(),
+                        converted.inputs.end());
+                    out = g.macro;
+                } else {
+                    out = std::move(converted);
+                }
+                result.ok = true;
+                return result;
+            }
+        }
         result.errorId =
             gdr::detectFormat(data).format == gdr::Format::Gdr2 ? 48 : 49;
         result.message = std::move(reason);
@@ -1121,6 +1180,147 @@ int Macro::saveWBR(
 // SLC2
 // ============================================================
 
+
+int Macro::saveHydro(
+    std::string author,
+    std::string desc,
+    std::string path
+) {
+    auto& g = Global::get();
+
+    if (g.macro.inputs.empty())
+        return 31;
+
+    std::string extension = ".hydro";
+    int iterations = 0;
+
+    while (asp::fs::exists(path + extension)) {
+        iterations++;
+        if (iterations > 1) {
+            int length = 3 + static_cast<int>(std::to_string(iterations - 1).length());
+            path.erase(path.length() - length, length);
+        }
+        path += fmt::format(" ({})", iterations);
+    }
+    path += extension;
+
+    g.macro.author = author;
+    g.macro.description = desc;
+    if (!g.macro.inputs.empty()) {
+        g.macro.duration =
+            g.macro.inputs.back().frame / g.macro.framerate;
+        g.macro.lastRecordedFrame = g.macro.inputs.back().frame;
+    }
+
+    gdr::Replay rep;
+    rep.author = author.empty() ? "N/A" : author;
+    rep.description = desc;
+    rep.bot.name = "White Bot";
+    rep.bot.version = "v4";
+    rep.framerate = g.macro.framerate > 1.f ? g.macro.framerate : 240.f;
+    rep.seed = g.macro.seed;
+    rep.lastRecordedFrame = g.macro.lastRecordedFrame;
+    rep.inputs.reserve(g.macro.inputs.size());
+    for (auto const& in : g.macro.inputs) {
+        gdr::Input gi;
+        gi.frame = static_cast<uint64_t>(in.frame);
+        gi.button = static_cast<uint8_t>(in.button ? in.button : 1);
+        gi.player2 = in.player2;
+        gi.down = in.down;
+        rep.inputs.push_back(gi);
+    }
+
+    auto codec = wb::v4::makeHydroCodec();
+    auto w = codec->write(rep, {});
+    if (!w)
+        return 22;
+
+    auto stdPath = wbfs::toStd(path);
+    if (stdPath.empty())
+        return 30;
+
+    std::ofstream f(stdPath, std::ios::binary);
+    if (!f)
+        f.open(path, std::ios::binary);
+    if (!f)
+        return 20;
+
+    f.write(reinterpret_cast<char const*>(w.value().bytes.data()),
+            static_cast<std::streamsize>(w.value().bytes.size()));
+    if (!f) {
+        f.close();
+        return 21;
+    }
+    f.close();
+    return 0;
+}
+
+
+int Macro::saveOxy(
+    std::string author,
+    std::string desc,
+    std::string path
+) {
+    auto& g = Global::get();
+    if (g.macro.inputs.empty())
+        return 31;
+
+    std::string extension = ".oxy";
+    int iterations = 0;
+    while (asp::fs::exists(path + extension)) {
+        iterations++;
+        if (iterations > 1) {
+            int length = 3 + static_cast<int>(std::to_string(iterations - 1).length());
+            path.erase(path.length() - length, length);
+        }
+        path += fmt::format(" ({})", iterations);
+    }
+    path += extension;
+
+    g.macro.author = author;
+    g.macro.description = desc;
+    if (!g.macro.inputs.empty()) {
+        g.macro.duration = g.macro.inputs.back().frame / g.macro.framerate;
+        g.macro.lastRecordedFrame = g.macro.inputs.back().frame;
+    }
+
+    gdr::Replay rep;
+    rep.author = author.empty() ? "N/A" : author;
+    rep.description = desc;
+    rep.bot.name = "White Bot";
+    rep.bot.version = "v4";
+    rep.framerate = g.macro.framerate > 1.f ? g.macro.framerate : 240.f;
+    rep.seed = g.macro.seed;
+    rep.lastRecordedFrame = g.macro.lastRecordedFrame;
+    for (auto const& in : g.macro.inputs) {
+        gdr::Input gi;
+        gi.frame = static_cast<uint64_t>(in.frame);
+        gi.button = static_cast<uint8_t>(in.button ? in.button : 1);
+        gi.player2 = in.player2;
+        gi.down = in.down;
+        rep.inputs.push_back(gi);
+    }
+
+    auto codec = wb::v4::makeOxyCodec();
+    auto w = codec->write(rep, {});
+    if (!w)
+        return 22;
+
+    auto stdPath = wbfs::toStd(path);
+    if (stdPath.empty())
+        return 30;
+    std::ofstream f(stdPath, std::ios::binary);
+    if (!f)
+        f.open(path, std::ios::binary);
+    if (!f)
+        return 20;
+    f.write(reinterpret_cast<char const*>(w.value().bytes.data()),
+            static_cast<std::streamsize>(w.value().bytes.size()));
+    if (!f) { f.close(); return 21; }
+    f.close();
+    return 0;
+}
+
 int Macro::saveSLC2(
     std::string author,
     std::string desc,
@@ -1308,6 +1508,14 @@ int Macro::saveSLC2(
 bool Macro::loadSLC2(
     asp::fs::Path path
 ) {
+    {
+        std::error_code ec;
+        auto sz = std::filesystem::file_size(wbfs::toStd(path), ec);
+        if (ec || sz > wb::kDefaultMaxMacroFileBytes) {
+            log::error("SLC2: file too large or unreadable (limit {} bytes)", wb::kDefaultMaxMacroFileBytes);
+            return false;
+        }
+    }
     std::ifstream file(
         wbfs::toStd(path),
         std::ios::binary
@@ -1652,6 +1860,14 @@ int Macro::saveSLC3(
 bool Macro::loadSLC3(
     asp::fs::Path path
 ) {
+    {
+        std::error_code ec;
+        auto sz = std::filesystem::file_size(wbfs::toStd(path), ec);
+        if (ec || sz > wb::kDefaultMaxMacroFileBytes) {
+            log::error("SLC3: file too large or unreadable (limit {} bytes)", wb::kDefaultMaxMacroFileBytes);
+            return false;
+        }
+    }
     std::ifstream file(
         wbfs::toStd(path),
         std::ios::binary

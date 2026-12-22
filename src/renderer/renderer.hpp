@@ -13,14 +13,17 @@ public:
   unsigned fbo;
   geode::prelude::CCTexture2D *texture = nullptr;
 
-  unsigned pbo[2];
+  static constexpr int kPboCount = 3; // triple-buffer for deeper GPU/CPU overlap
+  unsigned pbo[kPboCount]{};
   int pboIndex = 0;
-  int nextPboIndex = 1;
+  int mapIndex = 0;
+  int pboWarmup = 0; // frames until mapped PBO has real data
   bool usingPBOs = false;
 
   void begin();
+  // flipVertical: flip rows while copying out of the mapped PBO (one pass)
   void capture(std::mutex &lock, std::vector<uint8_t> &data,
-               volatile bool &lul);
+               volatile bool &hasData, bool flipVertical = false);
 };
 
 class Renderer {
@@ -70,7 +73,14 @@ wbffmpeg::Encoder ffmpeg;
   bool usingMultithreading = false;
   bool usingAggressivePresets = false;
   bool usingManualVFlip = false;
+  bool usingZeroCopy = false;
+  // Recycled RGB frame buffers (zero-copy path) to cut alloc churn
+  std::vector<std::vector<uint8_t>> framePool;
+  size_t frameBytes = 0;
   std::thread renderThread;
+
+  std::vector<uint8_t> acquireFrameBuffer();
+  void releaseFrameBuffer(std::vector<uint8_t>&& buf);
 
   FMODAudioEngine *fmod = nullptr;
   cocos2d::CCSize ogRes = {0, 0};

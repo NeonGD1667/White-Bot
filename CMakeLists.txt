@@ -13,7 +13,7 @@ endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 project(WhiteBot
-    VERSION 3.2.0
+    VERSION 4.0.0
     LANGUAGES CXX
 )
 
@@ -35,17 +35,26 @@ string(JSON MOD_ID GET "${MOD_JSON}" id)
 # ---------------------------------------------------------------------------
 add_library(${PROJECT_NAME} SHARED
     src/main.cpp
+    src/hooks/FeatureHooks.cpp
     src/global.cpp
     src/pathfinder.cpp
     src/macro.cpp
     src/keybinds.cpp
     src/utils/utils.cpp
+    src/utils/sha256.cpp
     src/replay/gdr.cpp
     src/replay/legacy/legacy_gdr.cpp
     src/renderer/renderer.cpp
+    src/macro/format_bootstrap.cpp
+    src/renderer/render_hud.cpp
     src/download/version_manager.cpp
 
     src/hacks/other.cpp
+    src/hacks/seasonal_logo.cpp
+    src/features/port_features.cpp
+    src/features/macro_diff.cpp
+    src/hacks/visual_extras.cpp
+    src/hacks/hitboxes.cpp
     src/hacks/tps_bypass.cpp
     src/hacks/frame_stepper.cpp
     src/hacks/layout_mode.cpp
@@ -53,6 +62,28 @@ add_library(${PROJECT_NAME} SHARED
     src/hacks/coin_finder.cpp
     src/hacks/clickbot.cpp
     src/hacks/autoclicker.cpp
+    src/macro/formats/GDR2Format.cpp
+    src/macro/formats/WBRFormat.cpp
+    src/replay/v4/OxyCodec.cpp
+    src/replay/v4/XdAdapter.cpp
+    src/replay/v4/HydroCodec.cpp
+    src/replay/v4/FormatRegistry.cpp
+    src/macro/formats/OxyFormat.cpp
+    src/macro/formats/HydroFormat.cpp
+    src/features/ecosystem_features.cpp
+    src/macro/formats/PlaintextFormat.cpp
+    src/macro/formats/ToastyTtrGate.cpp
+    src/macro/formats/WbtFormat.cpp
+    src/macro/formats/RplyFormat.cpp
+    src/macro/formats/GdrFormat.cpp
+    src/macro/formats/XdFormat.cpp
+    src/macro/MacroFormat.cpp
+    src/features/FeatureManager.cpp
+    src/features/LegacyBridges.cpp
+    src/features/bot_extras.cpp
+    src/features/GlobalSync.cpp
+    src/hacks/auto_wave_spam.cpp
+    src/hacks/auto_straight_fly.cpp
     src/hacks/fake_taps.cpp
     src/hacks/noclip_tint.cpp
 
@@ -61,6 +92,9 @@ add_library(${PROJECT_NAME} SHARED
     src/ui/button_edit_layer.cpp
     src/ui/game_ui.cpp
     src/ui/record_layer.cpp
+    src/ui/wb_tab_menu.cpp
+    src/ui/FeatureListLayer.cpp
+    src/ui/feature_menu_hook.cpp
     src/ui/render_settings_layer.cpp
     src/ui/load_macro_layer.cpp
     src/ui/macro_cell.cpp
@@ -363,4 +397,32 @@ if (ANDROID OR WB_IS_IOS OR WB_IS_MACOS OR WIN32)
 
     message(STATUS "White Bot FFmpeg configured for ${WB_FFMPEG_TARGET}")
 
+endif()
+
+
+# ---------------------------------------------------------------------------
+# M1: optional Geode-free gdr tests (also buildable via src/replay/test/CMakeLists.txt)
+# ---------------------------------------------------------------------------
+option(WB_BUILD_GDR_TESTS "Build standalone gdr unit tests (no Geode)" OFF)
+if (WB_BUILD_GDR_TESTS)
+    enable_testing()
+    add_library(wb_gdr STATIC src/replay/gdr.cpp)
+    target_include_directories(wb_gdr PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/replay"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    )
+    target_compile_features(wb_gdr PUBLIC cxx_std_20)
+    add_executable(gdr_tests src/replay/test/gdr_tests.cpp)
+    target_link_libraries(gdr_tests PRIVATE wb_gdr)
+    add_test(NAME gdr_tests COMMAND gdr_tests)
+endif()
+
+# Optional liblzma for Oxy LZMA2
+find_library(WB_LZMA_LIB lzma)
+find_path(WB_LZMA_INCLUDE lzma.h)
+if(WB_LZMA_LIB AND WB_LZMA_INCLUDE)
+  message(STATUS "White Bot: liblzma found — Oxy LZMA2 enabled")
+  target_compile_definitions(${PROJECT_NAME} PRIVATE WB_HAVE_LZMA)
+  target_include_directories(${PROJECT_NAME} PRIVATE ${WB_LZMA_INCLUDE})
+  target_link_libraries(${PROJECT_NAME} ${WB_LZMA_LIB})
 endif()

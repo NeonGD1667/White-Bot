@@ -225,8 +225,12 @@ void Global::updateSeed(bool isRestart) {
     if (!pl)
       return;
 
-    unsigned long long ull = std::stoull(
-        g.mod->getSavedValue<std::string>("macro_seed"), nullptr, 0);
+    auto seedOpt = wb::parseUll(g.mod->getSavedValue<std::string>("macro_seed"), 0);
+    if (!seedOpt) {
+      log::warn("macro_seed is not a valid integer; using 0");
+      seedOpt = 0ull;
+    }
+    unsigned long long ull = *seedOpt;
     uintptr_t seed = static_cast<uintptr_t>(ull);
     int finalSeed;
 
@@ -265,8 +269,12 @@ void Global::updatePitch(float value) {
     if (g.mod->getSavedValue<bool>("macro_audio_speedhack_enabled")) {
       std::string valStr =
           g.mod->getSavedValue<std::string>("macro_audio_speedhack");
-      if (!valStr.empty())
-        value = std::stof(valStr);
+      if (!valStr.empty()) {
+        if (auto v = wb::parseFloat(valStr))
+          value = *v;
+        else
+          log::warn("macro_audio_speedhack is not a valid float");
+      }
     } else {
       if (g.currentPitch != 1.f)
         value = 1.f;

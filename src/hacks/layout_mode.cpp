@@ -1,8 +1,20 @@
+#include "utils/safe_parse.hpp"
 #include "layout_mode.hpp"
 
 #include <Geode/modify/LevelTools.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
+
+namespace {
+int lmInt(std::string const& s) {
+    if (auto v = wb::parseInt(s)) return *v;
+    return 0;
+}
+float lmFloat(std::string const& s) {
+    if (auto v = wb::parseFloat(s)) return *v;
+    return 0.f;
+}
+}
 class $modify(LevelTools) {
     static bool verifyLevelIntegrity(std::string v1, int v2) {
         if (Global::get().layoutMode) return true;
@@ -81,8 +93,8 @@ std::string LayoutMode::getModifiedString(std::string levelString) {
 
     for (int i = 0; i < levelSettings.size(); i++) {
         if (levelSettings[i] == "kA36") {
-            if (std::stoi(levelSettings[i + 1]) != 0)
-                importantGroups.insert(std::stoi(levelSettings[i + 1]));
+            if (lmInt(levelSettings[i + 1]) != 0)
+                importantGroups.insert(lmInt(levelSettings[i + 1]));
 
             break;
         }
@@ -109,14 +121,14 @@ std::string LayoutMode::getModifiedString(std::string levelString) {
 
         if (!props.contains(1)) continue;
 
-        if (!importantTriggerIDs.contains(std::stoi(props.at(1)))) continue;
+        if (!importantTriggerIDs.contains(lmInt(props.at(1)))) continue;
 
-        for (int i = 0; i < importantTriggerIDs.at(std::stoi(props.at(1))).size(); i++) {
-            int propID = importantTriggerIDs.at(std::stoi(props.at(1)))[i];
+        for (int i = 0; i < importantTriggerIDs.at(lmInt(props.at(1))).size(); i++) {
+            int propID = importantTriggerIDs.at(lmInt(props.at(1)))[i];
             if (!props.contains(propID)) continue;
 
-            if (std::stoi(props[propID]) != 0)
-                importantGroups.insert(std::stoi(props[propID]));
+            if (lmInt(props[propID]) != 0)
+                importantGroups.insert(lmInt(props[propID]));
         }
 
     }
@@ -131,12 +143,12 @@ std::string LayoutMode::getModifiedString(std::string levelString) {
 
         if (!props.contains(1)) continue;
 
-        if (decoObjectIDs.contains(std::stoi(props.at(1))) || props.contains(121)) {
+        if (decoObjectIDs.contains(lmInt(props.at(1))) || props.contains(121)) {
             if (!props.contains(57)) continue;
 
             for (const auto& el : Utils::splitByChar(props.at(57), '.')) {
                 if (el.empty()) continue;
-                if (!importantGroups.contains(std::stoi(el))) continue;
+                if (!importantGroups.contains(lmInt(el))) continue;
 
                 if (!props.contains(135)) {
                     vec.push_back("135");
@@ -150,13 +162,13 @@ std::string LayoutMode::getModifiedString(std::string levelString) {
             continue;
         }
 
-        if (!solidObjectIDs.contains(std::stoi(props.at(1)))) {
+        if (!solidObjectIDs.contains(lmInt(props.at(1)))) {
             newString += ";" + obj.ogString;
             continue;
         }
 
         if (props.contains(129)) {
-            if (std::stof(props[129]) <= 0.f && hidden == 0) {
+            if (lmFloat(props[129]) <= 0.f && hidden == 0) {
                 vec.push_back("135");
                 vec.push_back("1");
 

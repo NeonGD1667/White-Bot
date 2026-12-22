@@ -36,6 +36,9 @@ private:
         AVStream* m_videoStream = nullptr;
         AVCodecContext* m_codecContext = nullptr;
         AVBufferRef* m_hwDevice = nullptr;
+        AVBufferRef* m_hwFramesCtx = nullptr;
+        AVFrame* m_hwFrame = nullptr;
+        bool m_useHwFrames = false;
         AVFrame* m_frame = nullptr;
         AVFrame* m_convertedFrame = nullptr;
         AVFrame* m_filteredFrame = nullptr;

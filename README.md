@@ -38,13 +38,95 @@ After discussing the future identity of DLL Bot, the Admin team voted on the new
 
 The original DLL Bot releases will remain part of the project's history, with **v3.0.1 pre-release** serving as the final release under the DLL Bot name.
 
-## Credits
+## Credits & community contributions
 
-Developed and maintained by **Homeless Team**.
+Developed and maintained by **Homeless Team** (NeonGD1667 and admins).
 
-This project includes code derived from **xdBot** by **Zilko**. Full credit goes to the original author for the foundation and contributions to the Geometry Dash modding community.
+White Bot is an **independent** codebase. Ideas, public specifications, and (where licenses allow) patterns from the Geometry Dash bot community informed architecture and features. Attribution:
 
-Special thanks to **Zilko** for creating xdBot.
+| Project | Author / org | Role in White Bot | License notes |
+|---------|----------------|-------------------|---------------|
+| **[xdBot](https://github.com/zilkinoxd/xdBot)** | Zilko | Historical foundation / patterns in earlier DLL Bot lineage | Respect upstream license |
+| **[ReplayBot](https://github.com/matcool/ReplayBot)** | matcool | Practice-fix and replay-system ideas (rewrite branch) | MIT — see [`CREDITS.md`](CREDITS.md) |
+| **[DashReplay](https://github.com/EESports7/DashReplay)** | EESports7 | Replay engine / utility ideas | MIT |
+| **[skkBot](https://github.com/Skiro1/skkBot)** | Skiro1 | Hitbox classification approach, visual/practice assists (reimplemented) | GPL — reused with project owner permission + AGPL distribution of White Bot |
+| **Hydro** (H2OGMD ecosystem) | Hydro authors | Long-macro format design; clean-room codec in `src/replay/v4/HydroCodec.*` | Follow Hydro/spec license; our implementation is original |
+| **Oxy** (OXYGMD) | Oxy authors | Format groups / vu128 layout; clean-room codec + optional LZMA2 | Spec-oriented; `liblzma` when enabled |
+| **GDR / GDR2** | Community | Interop formats for sharing macros | As published by format authors |
+| **ToastyReplay** | ToastexGD | *Research only* — **TTR not shipped** (PolyForm Strict) | No TTR code in this tree |
+
+Special thanks to **Zilko** (xdBot), **matcool**, **EESports7**, **Skiro1**, and everyone publishing open GD bot research.
+
+Full third-party notices: [`CREDITS.md`](CREDITS.md), [`NOTICE`](NOTICE), [`DEPENDENCIES.md`](DEPENDENCIES.md).
+
+## How to build
+
+### Requirements
+
+| Item | Notes |
+|------|--------|
+| **Geode SDK** | **6.1.0** (see `mod.json` → `"geode"`) |
+| **Geometry Dash** | **2.2091** (win / android / mac / ios) |
+| **CMake** | ≥ 3.21 |
+| **C++ toolchain** | **C++23** (MSVC, Clang, or GCC as required by Geode for your platform) |
+| **Geode CLI** | Recommended for local install into GD |
+| **liblzma** (optional) | Enables **Oxy LZMA2** encode/decode (`WB_HAVE_LZMA`). Linux: `liblzma-dev` / `xz-devel` |
+
+FFmpeg for the in-mod renderer is resolved by CMake (local `-DWB_FFMPEG_DIR` or CPM download). See [`DEPENDENCIES.md`](DEPENDENCIES.md).
+
+### Environment
+
+```bash
+# Point at your Geode SDK clone (required)
+export GEODE_SDK=/path/to/geode
+
+# Optional: prebuilt FFmpeg tree (include/ + lib/<target>/)
+# export or pass -DWB_FFMPEG_DIR=...
+```
+
+Windows (PowerShell):
+
+```powershell
+$env:GEODE_SDK = "C:\path\to\geode"
+```
+
+### Configure & build (example)
+
+```bash
+git clone https://github.com/NeonGD1667/White-Bot.git
+cd White-Bot
+# use the branch you develop on (e.g. v3.2.1 / v4)
+
+cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build --config RelWithDebInfo
+```
+
+Geode’s `setup_geode_mod()` (see `CMakeLists.txt`) produces the platform mod package. Typical next step:
+
+```bash
+# Install into Geometry Dash (Geode CLI; exact flags depend on your Geode version)
+geode profile install build/...   # or drag the .geode package in-game
+```
+
+CI reference: `.github/workflows/` (Windows / Android / iOS matrix may vary by branch).
+
+### Standalone replay tests (no GD)
+
+Format registry / Hydro / Oxy / WBR unit tests:
+
+```bash
+cmake -S src/replay/test -B build-gdr-tests
+cmake --build build-gdr-tests
+ctest --test-dir build-gdr-tests --output-on-failure
+```
+
+If `liblzma` is found, `WB_HAVE_LZMA` is enabled automatically for Oxy compression tests.
+
+### Notes
+
+* Mod id is fixed: **`homeless.white-bot`** (`mod.json`) — do not change without coordinating releases.
+* Project license file is **AGPL-3.0** (`LICENSE`). Do not relicense without written confirmation from the project owner.
+* **Toasty TTR** format is intentionally not implemented until a separate permission is obtained.
 
 ## Disclaimer
 

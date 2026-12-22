@@ -14,7 +14,9 @@ class SaveMacroLayer : public geode::Popup {
         Gdr2,
         Slc2,
         Slc3,
-        Wbr
+        Wbr,
+        Hydro,
+        Oxy
     };
 
     // Starts on the format chosen in the "Default Macro Format" setting (mod.json).
@@ -44,6 +46,12 @@ private:
         if (value == "SLC3")
             return Format::Slc3;
 
+        if (value == "Hydro" || value == "HYDRO")
+            return Format::Hydro;
+
+        if (value == "Oxy" || value == "OXY")
+            return Format::Oxy;
+
         return Format::Wbr;
     }
 
@@ -67,6 +75,10 @@ private:
 
             case Format::Wbr:
                 break;
+            case Format::Hydro:
+                return "Hydro";
+            case Format::Oxy:
+                return "Oxy";
         }
 
         return "WBR";
@@ -118,6 +130,12 @@ private:
 
             case Format::Wbr:
                 return "Format: WBR";
+
+            case Format::Hydro:
+                return "Format: Hydro";
+
+            case Format::Oxy:
+                return "Format: Oxy";
         }
 
         return "Format: GDR";
@@ -314,9 +332,10 @@ public:
         }
 
         SaveMacroLayer* layerReal = create();
-
         layerReal->m_noElasticity = true;
         layerReal->show();
+        // After menu is up: recommend Hydro for 4+ minute macros
+        layerReal->maybeShowHydroTip();
     }
 
     void onCycleFormat(CCObject*) {
@@ -342,6 +361,14 @@ public:
                 break;
 
             case Format::Wbr:
+                currentFormat = Format::Hydro;
+                break;
+
+            case Format::Hydro:
+                currentFormat = Format::Oxy;
+                break;
+
+            case Format::Oxy:
                 currentFormat = Format::Gdr;
                 break;
         }
@@ -349,7 +376,57 @@ public:
         updateFormatButton();
     }
 
+
+    // Estimated duration in seconds from frames / framerate
+    static double macroDurationSec() {
+        auto& g = Global::get();
+        float fps = g.macro.framerate > 1.f ? g.macro.framerate : 240.f;
+        int last = 0;
+        if (!g.macro.inputs.empty())
+            last = g.macro.inputs.back().frame;
+        else if (g.macro.lastRecordedFrame > 0)
+            last = g.macro.lastRecordedFrame;
+        return static_cast<double>(last) / static_cast<double>(fps);
+    }
+
+    static constexpr double kLongMacroSec = 4.0 * 60.0; // 4 minutes
+
+    void maybeShowHydroTip() {
+        double sec = macroDurationSec();
+        if (sec < kLongMacroSec)
+            return;
+
+        // Prefer Hydro for long macros
+        if (currentFormat != Format::Hydro) {
+            currentFormat = Format::Hydro;
+            updateFormatButton();
+        }
+
+        int mins = static_cast<int>(sec / 60.0);
+        int secs = static_cast<int>(sec) % 60;
+        FLAlertLayer::create(
+            "Long Macro",
+            fmt::format(
+                "This macro is about <cl>{}m {}s</c> long.\n\n"
+                "<cg>Hydro</c> is recommended for long levels (4+ minutes):\n"
+                "smaller files and faster load than casual formats.\n\n"
+                "Format has been set to <cy>Hydro</c> — change it if you prefer.",
+                mins, secs
+            ).c_str(),
+            "Ok"
+        )->show();
+    }
+
     void onSave(CCObject*) {
+        if (macroDurationSec() >= kLongMacroSec &&
+            currentFormat != Format::Hydro) {
+            // Non-blocking tip; user already chose another format
+            Notification::create(
+                "Tip: Hydro is better for 4+ min macros",
+                NotificationIcon::Info
+            )->show();
+        }
+
         std::string macroName =
             nameInput->getString();
 
@@ -420,6 +497,22 @@ public:
 
             case Format::Wbr:
                 result = Macro::saveWBR(
+                    author,
+                    desc,
+                    path.string()
+                );
+                break;
+
+            case Format::Hydro:
+                result = Macro::saveHydro(
+                    author,
+                    desc,
+                    path.string()
+                );
+                break;
+
+            case Format::Oxy:
+                result = Macro::saveOxy(
                     author,
                     desc,
                     path.string()

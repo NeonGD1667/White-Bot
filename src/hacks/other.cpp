@@ -1,3 +1,4 @@
+#include "utils/safe_parse.hpp"
 #include "../includes.hpp"
 #include "../pathfinder.hpp"
 #include "noclip_tint.hpp"
@@ -37,7 +38,15 @@ class $modify(CCScheduler) {
     float speedhack = 1.f;
     bool usingAudioSync = g.speedhackAudio;
 
-    if (g.continueBottingSpeedhack && g.continueBotting) {
+    // M3: playback-speed-lock — keep 1x while macro is playing
+    bool lockPlayback =
+        g.state == state::playing &&
+        g.mod->getSavedValue<bool>("macro_playback_speed_lock", false);
+
+    if (lockPlayback) {
+      speedhack = 1.f;
+      usingAudioSync = false;
+    } else if (g.continueBottingSpeedhack && g.continueBotting) {
       speedhack = 5.0f;
       usingAudioSync = false;
     } else if (g.speedhackEnabled && !g.frameStepper) {
@@ -45,7 +54,12 @@ class $modify(CCScheduler) {
           g.mod->getSavedValue<std::string>("macro_speedhack");
 
       if (speedhackValue != "0.0" && speedhackValue != "") {
-        speedhack = std::stof(speedhackValue);
+        if (auto v = wb::parseFloat(speedhackValue))
+          speedhack = *v;
+        else {
+          log::warn("macro_speedhack invalid; using 1.0");
+          speedhack = 1.f;
+        }
         float decimals = speedhack - static_cast<int>(speedhack);
 
         float closest = safeValues[0];
@@ -79,9 +93,20 @@ class $modify(CCScheduler) {
     if (speedhack != 1.f && PlayLayer::get())
       g.safeMode = true;
 
+    // M3: lock delta while playing for stable physics steps
+    if (
+        g.state == state::playing &&
+        g.mod->getSavedValue<bool>("macro_lock_delta", false)
+    ) {
+      float const target = 1.f / 240.f;
+      dt = target;
+      speedhack = 1.f;
+    }
+
     CCScheduler::update(dt * speedhack);
   }
 };
+
 
 class $modify(PlayerObject) {
 
@@ -154,6 +179,24 @@ class $modify(PlayLayer) {
 
     if (died && PathFinder::isRunning())
       PathFinder::onDeath(Global::getCurrentFrame());
+
+    // M3: auto-restart while recording
+    if (
+        died &&
+        g.state == state::recording &&
+        g.mod->getSavedValue<bool>("macro_auto_restart_record", false) &&
+        !g.renderer.recording &&
+        !g.renderer.recordingAudio
+    ) {
+      // Schedule a short delayed reset so death SFX / frame state settle
+      stopActionByTag(17);
+      auto* seq = CCSequence::create(
+          CCDelayTime::create(0.05f),
+          CCCallFunc::create(this, callfunc_selector(PlayLayer::delayedResetLevel)),
+          nullptr);
+      seq->setTag(17);
+      runAction(seq);
+    }
 
     if (getActionByTag(16)) {
       if (Global::get().renderer.recordingAudio)

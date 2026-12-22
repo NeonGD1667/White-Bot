@@ -156,3 +156,8 @@
 
 - Fixed various rendering, audio synchronization, macro playback, Frame Stepper, mobile, UI, and stability issues.
 - Optimized the exact 1-frame stepper engine.
+
+### v4.0.0 complete merge notes
+- Feature bridges, HUD, PathFinder checkpoint setting, format registry helper, pause feature button
+
+- MacroData↔Macro converter, GlobalSync, zero-copy setting

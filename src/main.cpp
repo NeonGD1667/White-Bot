@@ -1,4 +1,5 @@
 #include "includes.hpp"
+#include "features/FeatureManager.hpp"
 
 #include "hacks/layout_mode.hpp"
 #include "pathfinder.hpp"
@@ -714,6 +715,8 @@ class $modify(BGLHook, GJBaseGameLayer) {
     ) {
         auto& g = Global::get();
 
+        FeatureManager::get().onHandleButton(this, hold, button, player2);
+
         if (
             g.p2mirror &&
             m_gameState.m_isDualMode &&
@@ -881,6 +884,32 @@ class $modify(BGLHook, GJBaseGameLayer) {
             }
 
             g.autoSwiftClickProcessing = false;
+        }
+
+        // M3: soft-click filter — drop release that lands within N frames of press
+        if (
+            isRecording &&
+            g.mod->getSavedValue<bool>("macro_soft_click", false) &&
+            !hold
+        ) {
+            int window = static_cast<int>(
+                g.mod->getSavedValue<int64_t>("soft_click_frames", 2));
+            if (window < 1) window = 1;
+            if (window > 30) window = 30;
+            auto& inputs = g.macro.inputs;
+            if (!inputs.empty()) {
+                auto const& last = inputs.back();
+                if (
+                    last.button == button &&
+                    last.player2 == player2 &&
+                    last.down &&
+                    frame - last.frame <= window
+                ) {
+                    // cancel both: pop the press and skip this release
+                    inputs.pop_back();
+                    return;
+                }
+            }
         }
 
         // Regular Recording

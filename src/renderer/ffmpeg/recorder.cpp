@@ -1,3 +1,4 @@
+#include <libavutil/opt.h>
 #include "recorder.hpp"
 #include "ffmpeg_utils.hpp"
 #include <Geode/loader/Log.hpp>
@@ -58,16 +59,54 @@ geode::Result<> Recorder::Impl::init(const RenderSettings& settings) {
     if (!m_codecContext)
         return geode::Err("Could not allocate video codec context.");
 
-    if(settings.m_hardwareAccelerationType != HardwareAccelerationType::NONE && (ret = av_hwdevice_ctx_create(&m_hwDevice, (AVHWDeviceType)settings.m_hardwareAccelerationType, NULL, NULL, 0)); ret < 0)
-        return geode::Err("Could not create hardware device context: " + utils::getErrorString(ret));
+    if(settings.m_hardwareAccelerationType != HardwareAccelerationType::NONE) {
+        ret = av_hwdevice_ctx_create(&m_hwDevice, (AVHWDeviceType)settings.m_hardwareAccelerationType, NULL, NULL, 0);
+        if (ret < 0)
+            return geode::Err("Could not create hardware device context: " + utils::getErrorString(ret));
 
-    m_codecContext->hw_device_ctx = m_hwDevice ? av_buffer_ref(m_hwDevice) : nullptr;
+        m_codecContext->hw_device_ctx = av_buffer_ref(m_hwDevice);
+
+        // Zero-copy / HW frames path: allocate a frames pool on the device.
+        // Frames are uploaded once via av_hwframe_transfer_data, then encoded on GPU.
+        m_hwFramesCtx = av_hwframe_ctx_alloc(m_hwDevice);
+        if (!m_hwFramesCtx)
+            return geode::Err("Could not allocate hw frames context.");
+
+        auto* frames = reinterpret_cast<AVHWFramesContext*>(m_hwFramesCtx->data);
+        frames->format = (settings.m_hardwareAccelerationType == HardwareAccelerationType::CUDA)
+            ? AV_PIX_FMT_CUDA
+            : (settings.m_hardwareAccelerationType == HardwareAccelerationType::D3D11VA)
+                ? AV_PIX_FMT_D3D11
+                : AV_PIX_FMT_NONE;
+        frames->sw_format = AV_PIX_FMT_NV12;
+        frames->width = settings.m_width;
+        frames->height = settings.m_height;
+        frames->initial_pool_size = 24; // deeper pool for zero-copy encode pipeline
+
+        if (frames->format == AV_PIX_FMT_NONE) {
+            av_buffer_unref(&m_hwFramesCtx);
+            geode::log::warn("Zero-copy: unsupported HW type for frames pool, falling back to software frames");
+        } else if ((ret = av_hwframe_ctx_init(m_hwFramesCtx)) < 0) {
+            av_buffer_unref(&m_hwFramesCtx);
+            geode::log::warn("Zero-copy: hwframe_ctx_init failed ({}), software frames", utils::getErrorString(ret));
+        } else {
+            m_codecContext->hw_frames_ctx = av_buffer_ref(m_hwFramesCtx);
+            m_codecContext->pix_fmt = frames->format;
+            m_useHwFrames = true;
+            m_hwFrame = av_frame_alloc();
+            if (!m_hwFrame)
+                return geode::Err("Could not allocate HW frame.");
+            geode::log::info("Zero-copy HW frames enabled (device type {})", (int)settings.m_hardwareAccelerationType);
+        }
+    }
     m_codecContext->codec_id = m_codec->id;
     m_codecContext->bit_rate = settings.m_bitrate;
     m_codecContext->width = settings.m_width;
     m_codecContext->height = settings.m_height;
     m_codecContext->time_base = AVRational{1, settings.m_fps};
-    m_codecContext->pix_fmt = AV_PIX_FMT_NONE;
+    // Keep CUDA/D3D11 pix_fmt when zero-copy HW frames are active
+    if (!m_useHwFrames)
+        m_codecContext->pix_fmt = AV_PIX_FMT_NONE;
     m_videoStream->time_base = m_codecContext->time_base;
 
     if(!m_codecContext->pix_fmt)
@@ -105,6 +144,14 @@ geode::Result<> Recorder::Impl::init(const RenderSettings& settings) {
     else
         geode::log::info("Codec {} supports pixel format.", settings.m_codec);
 
+    // Zero-copy / NVENC: low-latency private options (ignored if unsupported)
+    if (m_useHwFrames && m_codecContext->priv_data) {
+        av_opt_set(m_codecContext->priv_data, "preset", "p4", 0);
+        av_opt_set(m_codecContext->priv_data, "tune", "ll", 0);
+        av_opt_set(m_codecContext->priv_data, "zerolatency", "1", 0);
+        av_opt_set(m_codecContext->priv_data, "rc", "vbr", 0);
+    }
+
     if (ret = avcodec_open2(m_codecContext, m_codec, nullptr); ret < 0)
         return geode::Err("Could not open codec: " + utils::getErrorString(ret));
 
@@ -132,10 +179,12 @@ geode::Result<> Recorder::Impl::init(const RenderSettings& settings) {
         return geode::Err("Could not allocate raw picture buffer: " + utils::getErrorString(ret));
 
     m_convertedFrame = av_frame_alloc();
-    m_convertedFrame->format = m_codecContext->pix_fmt;
+    m_convertedFrame->format = m_useHwFrames
+        ? (int)AV_PIX_FMT_NV12
+        : m_codecContext->pix_fmt;
     m_convertedFrame->width = m_codecContext->width;
     m_convertedFrame->height = m_codecContext->height;
-    if(ret = av_image_alloc(m_convertedFrame->data, m_convertedFrame->linesize, m_convertedFrame->width, m_convertedFrame->height, m_codecContext->pix_fmt, 32); ret < 0)
+    if(ret = av_image_alloc(m_convertedFrame->data, m_convertedFrame->linesize, m_convertedFrame->width, m_convertedFrame->height, (AVPixelFormat)m_convertedFrame->format, 32); ret < 0)
         return geode::Err("Could not allocate raw picture buffer: " + utils::getErrorString(ret));
 
     m_filteredFrame = av_frame_alloc();
@@ -212,12 +261,17 @@ geode::Result<> Recorder::Impl::init(const RenderSettings& settings) {
         }
     }
 
-    if((AVPixelFormat)settings.m_pixelFormat != m_codecContext->pix_fmt) {
+    {
+        AVPixelFormat const dstFmt = m_useHwFrames
+            ? AV_PIX_FMT_NV12
+            : m_codecContext->pix_fmt;
+        if ((AVPixelFormat)settings.m_pixelFormat != dstFmt) {
         m_swsCtx = sws_getContext(m_codecContext->width, m_codecContext->height, (AVPixelFormat)settings.m_pixelFormat, m_codecContext->width,
-            m_codecContext->height, m_codecContext->pix_fmt, SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
+            m_codecContext->height, dstFmt, SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
 
         if (!m_swsCtx)
             return geode::Err("Could not create sws context.");
+        }
     }
 
     m_frameCount = 0;
@@ -270,7 +324,20 @@ geode::Result<> Recorder::Impl::writeFrame(std::span<uint8_t const> frameData) {
 
     m_convertedFrame->pts = m_frameCount++;
 
-    ret = avcodec_send_frame(m_codecContext, m_convertedFrame);
+    AVFrame* encodeFrame = m_convertedFrame;
+    if (m_useHwFrames && m_hwFrame && m_hwFramesCtx) {
+        av_frame_unref(m_hwFrame);
+        ret = av_hwframe_get_buffer(m_hwFramesCtx, m_hwFrame, 0);
+        if (ret < 0)
+            return geode::Err("av_hwframe_get_buffer failed: " + utils::getErrorString(ret));
+        ret = av_hwframe_transfer_data(m_hwFrame, m_convertedFrame, 0);
+        if (ret < 0)
+            return geode::Err("av_hwframe_transfer_data failed: " + utils::getErrorString(ret));
+        m_hwFrame->pts = m_convertedFrame->pts;
+        encodeFrame = m_hwFrame;
+    }
+
+    ret = avcodec_send_frame(m_codecContext, encodeFrame);
     if (ret < 0)
         return geode::Err("Error while sending frame: " + utils::getErrorString(ret));
 
@@ -325,6 +392,10 @@ void Recorder::Impl::stop() {
     if(m_codecContext)
         avcodec_free_context(&m_codecContext);
 
+    if(m_hwFrame)
+        av_frame_free(&m_hwFrame);
+    if(m_hwFramesCtx)
+        av_buffer_unref(&m_hwFramesCtx);
     if(m_frame)
         av_frame_free(&m_frame);
     if(m_convertedFrame)

@@ -544,7 +544,7 @@ InputText MacroEditLayer::getInputText(input input) {
 void MacroEditLayer::onPageInput(std::string const& text) {
     if (!editLayer || text.empty()) return;
 
-    int page = std::stoi(text);
+    auto pageO = wb::parseInt(text, 0, 1000000); if (!pageO) return; int page = *pageO;
 
     if (page <= 0) return;
 
@@ -555,7 +555,7 @@ void MacroEditLayer::onPageInput(std::string const& text) {
 void MacroEditLayer::onFrameInput(std::string const& text) {
     if (!editLayer || text.empty()) return;
 
-    int frame = std::stoi(text);
+    auto frameO = wb::parseInt(text, 0, 100000000); if (!frameO) return; int frame = *frameO;
 
     editLayer->changeSelectedInputFrame(frame, false);
 }
