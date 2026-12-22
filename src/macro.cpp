@@ -1,5 +1,8 @@
 #include "includes.hpp"
 #include "utils/safe_parse.hpp"
+#include "macro/MacroFormat.hpp"
+#include "replay/v4/HydroCodec.hpp"
+#include "replay/v4/OxyCodec.hpp"
 #include "ui/game_ui.hpp"
 #include "ui/record_layer.hpp"
 

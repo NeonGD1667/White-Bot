@@ -132,6 +132,7 @@ setup_geode_mod(${PROJECT_NAME})
 # (nlohmann/json is NOT taken from CMake/CPM: the sources include the vendored
 #  copy src/replay/json.hpp directly, see macro_index_popup.hpp / record_layer.cpp.)
 target_include_directories(${PROJECT_NAME} PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/replay/slc"
 )
 

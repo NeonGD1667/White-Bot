@@ -8,7 +8,7 @@
 //   5. codec registry, detection, public API, file I/O
 #include "gdr.hpp"
 
-#include "utils/safe_parse.hpp"
+#include "../utils/safe_parse.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
