@@ -294,7 +294,7 @@ Result<PackageCheck> validatePackage(asp::fs::Path const& path) {
             expected = mod->getSavedValue<std::string>("update_package_sha256", "");
 
         // Always compute actual hash for logging / future release pinning.
-        auto actual = wb::Sha256::hashFileHex(wbfs::toStd(path));
+        auto actual = wb::Sha256::hashFileHex(wbfs::toStd(path).string());
         if (!actual) {
             return Err("Failed to hash the downloaded package (I/O error).");
         }
