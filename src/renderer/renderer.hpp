@@ -1,5 +1,6 @@
-#include "../includes.hpp"
+#pragma once
 #include "ffmpeg/backend.hpp"
+#include "../includes.hpp"
 #ifdef WB_FFMPEG_EMBEDDED
 #include "ffmpeg/render_settings.hpp"
 #endif
