@@ -2,8 +2,8 @@
 // (ReplayBot / skkBot / xdBot-class feature matrices). No third-party source pasted.
 #include "Feature.hpp"
 #include "FeatureManager.hpp"
-#include "../global.hpp"
-#include "../includes.hpp"
+#include "global.hpp"
+#include "includes.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
