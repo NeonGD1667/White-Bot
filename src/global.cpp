@@ -2,6 +2,7 @@
 #include "includes.hpp"
 #include "ui/game_ui.hpp"
 #include "ui/record_layer.hpp"
+#include "utils/safe_parse.hpp"
 
 #include <Geode/binding/LevelEditorLayer.hpp>
 #include <Geode/modify/CCTextInputNode.hpp>
