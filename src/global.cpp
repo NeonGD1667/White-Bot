@@ -1,9 +1,10 @@
+#include "global.hpp"
+#include "includes.hpp"
 #include "ui/game_ui.hpp"
 #include "ui/record_layer.hpp"
 
 #include <Geode/binding/LevelEditorLayer.hpp>
 #include <Geode/modify/CCTextInputNode.hpp>
-#include "utils/safe_parse.hpp"
 
 #ifdef GEODE_IS_WINDOWS
 // #include <geode.custom-keybinds/include/Keybinds.hpp> // incompatible with
@@ -603,5 +604,5 @@ $execute {
 
   g.macro.author = "N/A";
   g.macro.description = "N/A";
-  g.macro.gameVersion = 2.2081;
+  g.macro.gameVersion = 2.2091;
 };
