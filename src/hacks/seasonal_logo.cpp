@@ -4,6 +4,7 @@
 #include "../includes.hpp"
 
 #include <Geode/modify/MenuLayer.hpp>
+
 #include <ctime>
 #include <string>
 
@@ -14,15 +15,17 @@ namespace {
 constexpr char const* kSaveIndex = "wb_logo_index";
 constexpr char const* kSaveEnabled = "wb_logo_enabled";
 constexpr char const* kPlayBtnId = "play-button";
+constexpr char const* kSeasonalLogoId = "wb-seasonal-logo";
+constexpr char const* kCycleButtonId = "wb-logo-cycle";
 
 struct LogoEntry {
-    char const* file; // under resources/logos/
+    char const* file;
     int startMMDD;
     int endMMDD;
     int priority;
 };
 
-static LogoEntry const kLogos[] = {
+static constexpr LogoEntry kLogos[] = {
     {"white-bot-logo-epiphany.png", 101, 110, 50},
     {"white-bot-logo-tet.png", 115, 220, 80},
     {"white-bot-logo-valentine.png", 207, 214, 90},
@@ -58,92 +61,128 @@ static LogoEntry const kLogos[] = {
 constexpr size_t kLogoCount = sizeof(kLogos) / sizeof(kLogos[0]);
 
 int todayMMDD() {
-    std::time_t t = std::time(nullptr);
-    std::tm tm{};
+    std::time_t now = std::time(nullptr);
+    std::tm localTime{};
+
 #ifdef _WIN32
-    localtime_s(&tm, &t);
+    if (localtime_s(&localTime, &now) != 0)
+        return 101;
 #else
-    localtime_r(&t, &tm);
+    if (!localtime_r(&now, &localTime))
+        return 101;
 #endif
-    return (tm.tm_mon + 1) * 100 + tm.tm_mday;
+
+    return (localTime.tm_mon + 1) * 100 + localTime.tm_mday;
 }
 
 bool inWindow(int day, int start, int end) {
     if (start <= end)
         return day >= start && day <= end;
+
+    // Handles seasonal ranges crossing December -> January.
     return day >= start || day <= end;
 }
 
 LogoEntry const* pickAutoLogo() {
     int day = todayMMDD();
     LogoEntry const* best = nullptr;
-    for (size_t i = 0; i < kLogoCount; ++i) {
-        auto const& e = kLogos[i];
-        if (!inWindow(day, e.startMMDD, e.endMMDD))
+
+    for (auto const& entry : kLogos) {
+        if (!inWindow(day, entry.startMMDD, entry.endMMDD))
             continue;
-        if (!best || e.priority > best->priority)
-            best = &e;
+
+        if (!best || entry.priority > best->priority)
+            best = &entry;
     }
+
+    // Winter is the fallback when no seasonal range matches.
     return best ? best : &kLogos[kLogoCount - 1];
 }
 
-LogoEntry const* pickByIndex(int idx) {
-    if (idx < 0)
+LogoEntry const* pickByIndex(int index) {
+    if (index < 0)
         return pickAutoLogo();
-    idx %= static_cast<int>(kLogoCount);
-    if (idx < 0)
-        idx += static_cast<int>(kLogoCount);
-    return &kLogos[static_cast<size_t>(idx)];
+
+    index %= static_cast<int>(kLogoCount);
+    return &kLogos[static_cast<size_t>(index)];
 }
 
 CCSprite* loadLogoSprite(char const* file) {
-    // Geode packs resources/logos/<file> → spritesheet path "logos/<file>"_spr
-    std::string sprPath = std::string("logos/") + file;
-    auto* spr = CCSprite::create(sprPath.c_str());
-    if (!spr)
-        spr = CCSprite::createWithSpriteFrameName(sprPath.c_str());
-    if (!spr) {
-        // absolute path into unpacked resources
-        auto p = Mod::get()->getResourcesDir() / "logos" / file;
-        spr = CCSprite::create(p.string().c_str());
+    if (!file || !*file)
+        return nullptr;
+
+    // Geode packs resources/logos/<file> into the resource bundle.
+    std::string spritePath = std::string("logos/") + file;
+
+    auto* sprite = CCSprite::create(spritePath.c_str());
+
+    if (!sprite)
+        sprite = CCSprite::createWithSpriteFrameName(spritePath.c_str());
+
+    if (!sprite) {
+        auto path = Mod::get()->getResourcesDir() / "logos" / file;
+        sprite = CCSprite::create(path.string().c_str());
     }
-    return spr;
+
+    return sprite;
 }
 
-void applySpriteToPlay(CCNode* playBtn, CCSprite* logo) {
-    if (!playBtn || !logo)
+void applySpriteToPlay(CCNode* playButton, CCSprite* logo) {
+    if (!playButton || !logo)
         return;
-    for (auto* ch : CCArrayExt<CCNode*>(playBtn->getChildren())) {
-        if (ch->getID() == "wb-seasonal-logo"_spr)
-            continue;
-        ch->setVisible(false);
-    }
-    if (auto* old = playBtn->getChildByID("wb-seasonal-logo"_spr))
-        old->removeFromParent();
 
-    logo->setID("wb-seasonal-logo"_spr);
+    // Remove the previous seasonal logo.
+    if (auto* oldLogo = playButton->getChildByID(kSeasonalLogoId))
+        oldLogo->removeFromParent();
+
+    // Keep the original Play button children hidden only after
+    // a replacement logo has been loaded successfully.
+    for (auto* child : CCArrayExt<CCNode*>(playButton->getChildren())) {
+        if (!child || child->getID() == kSeasonalLogoId)
+            continue;
+
+        child->setVisible(false);
+    }
+
+    logo->setID(kSeasonalLogoId);
     logo->setAnchorPoint({0.5f, 0.5f});
-    auto cs = playBtn->getContentSize();
-    if (cs.width < 1.f)
-        cs = {100.f, 100.f};
-    logo->setPosition({cs.width * 0.5f, cs.height * 0.5f});
-    float targetW = cs.width * 0.92f;
-    auto sz = logo->getContentSize();
-    if (sz.width > 1.f && targetW > 1.f)
-        logo->setScale(targetW / sz.width);
-    playBtn->addChild(logo, 10);
+
+    auto contentSize = playButton->getContentSize();
+
+    if (contentSize.width < 1.f || contentSize.height < 1.f)
+        contentSize = CCSize{100.f, 100.f};
+
+    logo->setPosition({
+        contentSize.width * 0.5f,
+        contentSize.height * 0.5f
+    });
+
+    float targetWidth = contentSize.width * 0.92f;
+    auto logoSize = logo->getContentSize();
+
+    if (logoSize.width > 1.f && targetWidth > 1.f)
+        logo->setScale(targetWidth / logoSize.width);
+
+    playButton->addChild(logo, 10);
 }
 
 void applyLogo(MenuLayer* layer, char const* file) {
-    auto* play = layer->getChildByIDRecursive(kPlayBtnId);
-    if (!play)
+    if (!layer || !file)
         return;
-    auto* spr = loadLogoSprite(file);
-    if (!spr) {
+
+    auto* playButton = layer->getChildByIDRecursive(kPlayBtnId);
+
+    if (!playButton)
+        return;
+
+    auto* sprite = loadLogoSprite(file);
+
+    if (!sprite) {
         log::warn("Seasonal logo missing in resources: {}", file);
         return;
     }
-    applySpriteToPlay(play, spr);
+
+    applySpriteToPlay(playButton, sprite);
 }
 
 } // namespace
@@ -156,67 +195,126 @@ class $modify(WbSeasonalLogoMenu, MenuLayer) {
     bool init() {
         if (!MenuLayer::init())
             return false;
-        bool logoOn = Mod::get()->getSavedValue<bool>(kSaveEnabled, true);
+
+        bool logoEnabled =
+            Mod::get()->getSavedValue<bool>(kSaveEnabled, true);
+
         try {
-            if (Mod::get()->hasSetting("seasonal_logo"))
-                logoOn = Mod::get()->getSettingValue<bool>("seasonal_logo") && logoOn;
-        } catch (...) {}
-        if (!logoOn)
+            if (Mod::get()->hasSetting("seasonal_logo")) {
+                logoEnabled =
+                    Mod::get()->getSettingValue<bool>("seasonal_logo")
+                    && logoEnabled;
+            }
+        } catch (...) {
+            // Keep the saved value if the setting cannot be read.
+        }
+
+        if (!logoEnabled)
             return true;
-        this->scheduleOnce(schedule_selector(WbSeasonalLogoMenu::deferredApply), 0.f);
+
+        this->scheduleOnce(
+            schedule_selector(WbSeasonalLogoMenu::deferredApply),
+            0.f
+        );
+
         return true;
     }
 
     void deferredApply(float) {
-        int idx = Mod::get()->getSavedValue<int>(kSaveIndex, -1);
-        applyLogo(this, pickByIndex(idx)->file);
+        int index = Mod::get()->getSavedValue<int>(kSaveIndex, -1);
+
+        auto const* entry = pickByIndex(index);
+
+        if (!entry)
+            return;
+
+        applyLogo(this, entry->file);
         ensureCycleButton();
     }
 
     void ensureCycleButton() {
         if (m_fields->cycleBtn)
             return;
-        auto* play = this->getChildByIDRecursive(kPlayBtnId);
-        if (!play)
+
+        auto* playButton = this->getChildByIDRecursive(kPlayBtnId);
+
+        if (!playButton)
             return;
-        auto* spr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-        if (!spr)
+
+        // Avoid creating duplicate buttons.
+        if (this->getChildByIDRecursive(kCycleButtonId))
             return;
-        spr->setScale(0.35f);
-        spr->setFlipX(true);
-        auto* btn = CCMenuItemSpriteExtra::create(
-            spr, this, menu_selector(WbSeasonalLogoMenu::onCycleLogo)
+
+        auto* sprite =
+            CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+
+        if (!sprite)
+            return;
+
+        sprite->setScale(0.35f);
+        sprite->setFlipX(true);
+
+        auto* button = CCMenuItemSpriteExtra::create(
+            sprite,
+            this,
+            menu_selector(WbSeasonalLogoMenu::onCycleLogo)
         );
-        btn->setID("wb-logo-cycle"_spr);
-        if (auto* parentMenu = typeinfo_cast<CCMenu*>(play->getParent())) {
-            auto p = play->getPosition();
-            btn->setPosition({p.x + 55.f, p.y - 40.f});
-            parentMenu->addChild(btn);
-            m_fields->cycleBtn = btn;
-        }
+
+        if (!button)
+            return;
+
+        button->setID(kCycleButtonId);
+
+        auto* parentMenu =
+            typeinfo_cast<CCMenu*>(playButton->getParent());
+
+        if (!parentMenu)
+            return;
+
+        auto position = playButton->getPosition();
+
+        button->setPosition({
+            position.x + 55.f,
+            position.y - 40.f
+        });
+
+        parentMenu->addChild(button);
+        m_fields->cycleBtn = button;
     }
 
     void onCycleLogo(CCObject*) {
-        int idx = Mod::get()->getSavedValue<int>(kSaveIndex, -1);
-        if (idx < 0)
-            idx = 0;
-        else {
-            idx += 1;
-            if (idx >= static_cast<int>(kLogoCount)) {
-                Mod::get()->setSavedValue(kSaveIndex, -1);
-                auto const* e = pickAutoLogo();
-                Notification::create(
-                    fmt::format("Logo: auto ({})", e->file),
-                    NotificationIcon::Success
-                )->show();
-                applyLogo(this, e->file);
-                return;
-            }
+        int index = Mod::get()->getSavedValue<int>(kSaveIndex, -1);
+
+        if (index < 0) {
+            index = 0;
+        } else {
+            ++index;
         }
-        Mod::get()->setSavedValue(kSaveIndex, idx);
-        auto const* e = &kLogos[static_cast<size_t>(idx)];
-        Notification::create(fmt::format("Logo: {}", e->file), NotificationIcon::Success)
-            ->show();
-        applyLogo(this, e->file);
+
+        if (index >= static_cast<int>(kLogoCount)) {
+            Mod::get()->setSavedValue(kSaveIndex, -1);
+
+            auto const* entry = pickAutoLogo();
+
+            Notification::create(
+                fmt::format("Logo: auto ({})", entry->file),
+                NotificationIcon::Success
+            )->show();
+
+            applyLogo(this, entry->file);
+            return;
+        }
+
+        Mod::get()->setSavedValue(kSaveIndex, index);
+
+        auto const* entry =
+            &kLogos[static_cast<size_t>(index)];
+
+        Notification::create(
+            fmt::format("Logo: {}", entry->file),
+            NotificationIcon::Success
+        )->show();
+
+        applyLogo(this, entry->file);
     }
 };
