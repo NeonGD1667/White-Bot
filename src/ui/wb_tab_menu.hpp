@@ -3,6 +3,7 @@
 #include <Geode/ui/GeodeUI.hpp>
 #include <vector>
 #include <string>
+#include <Geode/ui/Popup.hpp>
 
 enum class WbTab : int {
     Record = 0,
@@ -45,7 +46,7 @@ private:
     GLubyte m_peakOpacity = 200;
 };
 
-class WbTabMenuLayer : public geode::Popup<> {
+class WbTabMenuLayer : public geode::Popup {
 public:
     static WbTabMenuLayer* create();
     static void openMenu(CCObject* = nullptr);
