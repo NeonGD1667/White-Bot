@@ -16,6 +16,25 @@ std::string basename(asp::fs::Path const& path) {
 void showLoadError(std::string const& message) {
     FLAlertLayer::create("Macro Swapper", message.c_str(), "Ok")->show();
 }
+
+// Macro::readFile() supports the global "append on load" option. A swap must
+// always replace the active replay, so isolate the read from the current macro.
+Macro::LoadResult readStandaloneMacro(asp::fs::Path const& path, Macro& out) {
+    auto& global = Global::get();
+    struct MacroRestore {
+        Global& global;
+        Macro previous;
+        explicit MacroRestore(Global& value)
+            : global(value), previous(value.macro) {
+            global.macro = Macro{};
+        }
+        ~MacroRestore() {
+            global.macro = std::move(previous);
+        }
+    } restore(global);
+
+    return Macro::readFile(path, out);
+}
 }
 
 MacroSwapperLayer* MacroSwapperLayer::create() {
@@ -169,7 +188,7 @@ void MacroSwapperLayer::onPickFinished(file::PickResult result, int slot) {
 
     auto path = result.unwrap().value();
     Macro test;
-    auto loaded = Macro::readFile(path, test);
+    auto loaded = readStandaloneMacro(path, test);
     if (!loaded.ok || test.inputs.empty()) {
         std::string message = loaded.message.empty()
             ? "This file does not contain a playable macro."
@@ -216,7 +235,7 @@ bool MacroSwapperLayer::loadSlot(int slot, bool notify) {
         return false;
 
     Macro nextMacro;
-    auto result = Macro::readFile(path, nextMacro);
+    auto result = readStandaloneMacro(path, nextMacro);
     if (!result.ok || nextMacro.inputs.empty()) {
         if (notify) {
             std::string message = result.message.empty()
