@@ -78,17 +78,17 @@ CCSprite* makeTabLabel(char const* text, bool active) {
     auto const originalSize = bg->getContentSize();
 
     if (originalSize.width > 0.f && originalSize.height > 0.f) {
-        bg->setScaleX(92.f / originalSize.width);
-        bg->setScaleY(24.f / originalSize.height);
+        bg->setScaleX(132.f / originalSize.width);
+        bg->setScaleY(26.f / originalSize.height);
     }
 
     bg->setColor(
         active
-            ? ccc3(45, 130, 210)
-            : ccc3(32, 34, 48)
+            ? ccc3(12, 16, 26)
+            : ccc3(24, 28, 40)
     );
 
-    bg->setOpacity(active ? 240 : 170);
+    bg->setOpacity(active ? 250 : 205);
 
     auto* lbl = CCLabelBMFont::create(
         text,
@@ -96,7 +96,7 @@ CCSprite* makeTabLabel(char const* text, bool active) {
     );
 
     if (lbl) {
-        lbl->setScale(0.26f);
+        lbl->setScale(0.29f);
         lbl->setPosition(bg->getContentSize() / 2);
         bg->addChild(lbl);
     }
@@ -343,8 +343,8 @@ void WbTabMenuLayer::openMenu(CCObject*) {
 
 bool WbTabMenuLayer::initMenu() {
     if (!geode::Popup::init(
-        440.f,
-        280.f,
+        560.f,
+        340.f,
         "GJ_square02.png"
     )) {
         return false;
@@ -357,6 +357,27 @@ bool WbTabMenuLayer::initMenu() {
     }
 
     applyMenuChrome();
+
+    // Left navigation rail, matching the compact dark settings layout.
+    if (auto* rail = CCScale9Sprite::create(
+        "square02b_001.png", {0, 0, 80, 80}
+    )) {
+        rail->setContentSize({142.f, m_size.height - 26.f});
+        rail->setPosition({70.f, m_size.height * 0.5f});
+        rail->setColor(ccc3(13, 16, 27));
+        rail->setOpacity(238);
+        m_mainLayer->addChild(rail, 0);
+    }
+
+    if (auto* divider = CCScale9Sprite::create(
+        "square02b_001.png", {0, 0, 80, 80}
+    )) {
+        divider->setContentSize({2.f, m_size.height - 42.f});
+        divider->setPosition({145.f, m_size.height * 0.5f});
+        divider->setColor(ccc3(72, 82, 108));
+        divider->setOpacity(150);
+        m_mainLayer->addChild(divider, 0);
+    }
 
     // Glow layer
     m_glowLayer = CCNode::create();
@@ -410,6 +431,7 @@ bool WbTabMenuLayer::initMenu() {
     }
 
     m_content->setContentSize(m_mainLayer->getContentSize());
+    m_content->setPosition({75.f, 0.f});
     m_mainLayer->addChild(m_content, 1);
 
     buildSideTabs();
@@ -626,7 +648,7 @@ void WbTabMenuLayer::buildSideTabs() {
     m_tabMenu->setPosition({0, 0});
     m_mainLayer->addChild(m_tabMenu, 5);
 
-    float const rightX = m_size.width / 2.f - 50.f;
+    float const rightX = 70.f;
     float y = m_size.height / 2.f - 48.f;
 
     m_tabButtons.clear();
@@ -1074,7 +1096,7 @@ void WbTabMenuLayer::buildRecordTab() {
 
     if (title) {
         title->setScale(0.42f);
-        title->setPosition(m_size / 2 + ccp(-50.f, 112.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
         m_content->addChild(title);
     }
 
@@ -1093,7 +1115,7 @@ void WbTabMenuLayer::buildRecordTab() {
 
     if (statusLabel) {
         statusLabel->setScale(0.5f);
-        statusLabel->setPosition(m_size / 2 + ccp(-50.f, 96.f));
+        statusLabel->setPosition(m_size / 2 + ccp(-10.f, 120.f));
         m_content->addChild(statusLabel);
     }
 
@@ -1134,56 +1156,56 @@ void WbTabMenuLayer::buildRecordTab() {
         g.state == state::recording ? "Stop Rec" : "Record",
         "GJ_button_01.png",
         menu_selector(WbTabMenuLayer::onRecord),
-        {-105.f, 58.f}
+        {-55.f, 72.f}
     );
 
     addButton(
         g.state == state::playing ? "Stop" : "Play",
         "GJ_button_02.png",
         menu_selector(WbTabMenuLayer::onPlay),
-        {-15.f, 58.f}
+        {35.f, 72.f}
     );
 
     addButton(
         "Save",
         "GJ_button_04.png",
         menu_selector(WbTabMenuLayer::onSave),
-        {-105.f, 24.f}
+        {-55.f, 38.f}
     );
 
     addButton(
         "Load",
         "GJ_button_04.png",
         menu_selector(WbTabMenuLayer::onLoad),
-        {-15.f, 24.f}
+        {35.f, 38.f}
     );
 
     addButton(
         "Editor",
         "GJ_button_05.png",
         menu_selector(WbTabMenuLayer::onEditor),
-        {-105.f, -10.f}
+        {-55.f, 4.f}
     );
 
     addButton(
         "Timeline",
         "GJ_button_05.png",
         menu_selector(WbTabMenuLayer::onTimeline),
-        {-15.f, -10.f}
+        {35.f, 4.f}
     );
 
     addButton(
         "Features",
         "GJ_button_03.png",
         menu_selector(WbTabMenuLayer::onFeatures),
-        {-105.f, -44.f}
+        {-55.f, -30.f}
     );
 
     addButton(
         "Classic UI",
         "GJ_button_03.png",
         menu_selector(WbTabMenuLayer::onOpenClassic),
-        {-15.f, -44.f}
+        {35.f, -30.f}
     );
 
     std::vector<WbToggleRow> rows = {
@@ -1216,7 +1238,7 @@ void WbTabMenuLayer::buildRecordTab() {
 
     if (info) {
         info->setScale(0.38f);
-        info->setPosition(m_size / 2 + ccp(-50.f, -125.f));
+        info->setPosition(m_size / 2 + ccp(-10.f, -145.f));
         m_content->addChild(info);
     }
 }
@@ -1231,7 +1253,7 @@ void WbTabMenuLayer::buildSettingsTab() {
 
     if (title) {
         title->setScale(0.4f);
-        title->setPosition(m_size / 2 + ccp(-50.f, 112.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
         m_content->addChild(title);
     }
 
@@ -1267,8 +1289,8 @@ void WbTabMenuLayer::buildSettingsTab() {
     addToggleGrid(
         m_contentMenu,
         rows,
-        92.f,
-        162.f,
+        132.f,
+        160.f,
         20.f
     );
 
@@ -1284,7 +1306,7 @@ void WbTabMenuLayer::buildSettingsTab() {
     );
 
     if (more) {
-        more->setPosition({-50.f, -128.f});
+        more->setPosition({-10.f, -145.f});
         more->setScale(0.85f);
         m_contentMenu->addChild(more);
     }
@@ -1300,7 +1322,7 @@ void WbTabMenuLayer::buildRenderTab() {
 
     if (title) {
         title->setScale(0.42f);
-        title->setPosition(m_size / 2 + ccp(-50.f, 112.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
         m_content->addChild(title);
     }
 
@@ -1318,7 +1340,7 @@ void WbTabMenuLayer::buildRenderTab() {
     );
 
     if (go) {
-        go->setPosition({-50.f, 70.f});
+        go->setPosition({-10.f, 95.f});
         m_contentMenu->addChild(go);
     }
 
@@ -1334,7 +1356,7 @@ void WbTabMenuLayer::buildRenderTab() {
     );
 
     if (presets) {
-        presets->setPosition({-50.f, 35.f});
+        presets->setPosition({-10.f, 55.f});
         m_contentMenu->addChild(presets);
     }
 
@@ -1382,7 +1404,7 @@ void WbTabMenuLayer::buildRenderTab() {
 
     if (note) {
         note->setScale(0.32f);
-        note->setPosition(m_size / 2 + ccp(-50.f, -90.f));
+        note->setPosition(m_size / 2 + ccp(-10.f, -110.f));
         m_content->addChild(note);
     }
 }
@@ -1397,7 +1419,7 @@ void WbTabMenuLayer::buildRenderSettingsTab() {
 
     if (title) {
         title->setScale(0.38f);
-        title->setPosition(m_size / 2 + ccp(-50.f, 112.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
         m_content->addChild(title);
     }
 
@@ -1413,7 +1435,7 @@ void WbTabMenuLayer::buildRenderSettingsTab() {
     );
 
     if (open) {
-        open->setPosition({-50.f, 50.f});
+        open->setPosition({-10.f, 65.f});
         m_contentMenu->addChild(open);
     }
 
@@ -1435,7 +1457,7 @@ void WbTabMenuLayer::buildRenderSettingsTab() {
     if (info) {
         info->setScale(0.42f);
         info->setAlignment(kCCTextAlignmentCenter);
-        info->setPosition(m_size / 2 + ccp(-50.f, -10.f));
+        info->setPosition(m_size / 2 + ccp(-10.f, -15.f));
         m_content->addChild(info);
     }
 }
@@ -1450,7 +1472,7 @@ void WbTabMenuLayer::buildIndexTab() {
 
     if (title) {
         title->setScale(0.42f);
-        title->setPosition(m_size / 2 + ccp(-50.f, 112.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
         m_content->addChild(title);
     }
 
@@ -1466,7 +1488,7 @@ void WbTabMenuLayer::buildIndexTab() {
     );
 
     if (open) {
-        open->setPosition({-50.f, 40.f});
+        open->setPosition({-10.f, 55.f});
         m_contentMenu->addChild(open);
     }
 
@@ -1482,7 +1504,7 @@ void WbTabMenuLayer::buildIndexTab() {
     );
 
     if (save) {
-        save->setPosition({-50.f, 0.f});
+        save->setPosition({-10.f, 15.f});
         m_contentMenu->addChild(save);
     }
 
@@ -1494,7 +1516,7 @@ void WbTabMenuLayer::buildIndexTab() {
     if (note) {
         note->setScale(0.35f);
         note->setAlignment(kCCTextAlignmentCenter);
-        note->setPosition(m_size / 2 + ccp(-50.f, -50.f));
+        note->setPosition(m_size / 2 + ccp(-10.f, -65.f));
         m_content->addChild(note);
     }
 }
@@ -1509,7 +1531,7 @@ void WbTabMenuLayer::buildAnimationTab() {
 
     if (title) {
         title->setScale(0.42f);
-        title->setPosition(m_size / 2 + ccp(-50.f, 112.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
         m_content->addChild(title);
     }
 
@@ -1523,7 +1545,7 @@ void WbTabMenuLayer::buildAnimationTab() {
     if (note) {
         note->setScale(0.35f);
         note->setAlignment(kCCTextAlignmentCenter);
-        note->setPosition(m_size / 2 + ccp(-50.f, 55.f));
+        note->setPosition(m_size / 2 + ccp(-10.f, 75.f));
         m_content->addChild(note);
     }
 
@@ -1568,7 +1590,7 @@ void WbTabMenuLayer::buildAnimationTab() {
     );
 
     if (reload) {
-        reload->setPosition({-50.f, -50.f});
+        reload->setPosition({-10.f, -55.f});
         m_contentMenu->addChild(reload);
     }
 
@@ -1584,7 +1606,7 @@ void WbTabMenuLayer::buildAnimationTab() {
     );
 
     if (openGeode) {
-        openGeode->setPosition({-50.f, -85.f});
+        openGeode->setPosition({-10.f, -95.f});
         m_contentMenu->addChild(openGeode);
     }
 
