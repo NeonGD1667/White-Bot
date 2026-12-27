@@ -140,7 +140,7 @@ public:
         delete ret;
         return nullptr;
     }
-    void onToggle(CCObject*) {}
+    void onToggle(CCObject*);
     void onApply(CCObject*);
 };
 
