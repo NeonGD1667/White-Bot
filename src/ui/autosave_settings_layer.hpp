@@ -11,7 +11,9 @@ private:
 	CCLabelBMFont* intervalLbl = nullptr;
 	CCLabelBMFont* intervalLbl2 = nullptr;
 
-	public:\n	STATIC_CREATE(AutoSaveLayer, 250, 190)\n	private:
+	public:
+	STATIC_CREATE(AutoSaveLayer, 250, 190)
+	private:
 
 	// Geode v6: TextInput no longer wraps a CCTextInputNode, so the old
 	// TextInputDelegate::textChanged override is replaced by a per-input
