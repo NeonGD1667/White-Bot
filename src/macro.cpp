@@ -299,8 +299,8 @@ void Macro::updateTPS() {
         );
     }
 
-    if (g.layer)
-        static_cast<RecordLayer*>(g.layer)->updateTPS();
+    if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer))
+        layer->updateTPS();
 }
 
 int Macro::save(
