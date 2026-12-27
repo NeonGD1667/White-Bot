@@ -210,8 +210,8 @@ class $modify(PlayLayer) {
 
             g.macro.framerate = 240.f;
 
-            if (g.layer)
-                static_cast<RecordLayer*>(g.layer)->updateTPS();
+            if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer))
+                layer->updateTPS();
 
             PlayerData p1Data =
                 PlayerPracticeFixes::saveData(m_player1);
