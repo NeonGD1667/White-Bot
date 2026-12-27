@@ -353,9 +353,9 @@ void Global::toggleSpeedhack() {
                        !g.mod->getSavedValue<bool>("macro_speedhack_enabled"));
   g.speedhackEnabled = g.mod->getSavedValue<bool>("macro_speedhack_enabled");
 
-  if (g.layer) {
-    if (static_cast<RecordLayer *>(g.layer)->speedhackToggle)
-      static_cast<RecordLayer *>(g.layer)->speedhackToggle->toggle(
+  if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+    if (layer->speedhackToggle)
+      layer->speedhackToggle->toggle(
           g.mod->getSavedValue<bool>("macro_speedhack_enabled"));
   }
 
@@ -376,9 +376,9 @@ void Global::frameStepperOn() {
   g.mod->setSavedValue("macro_frame_stepper", true);
   g.frameStepper = true;
 
-  if (g.layer) {
-    if (static_cast<RecordLayer *>(g.layer)->frameStepperToggle)
-      static_cast<RecordLayer *>(g.layer)->frameStepperToggle->toggle(true);
+  if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+    if (layer->frameStepperToggle)
+      layer->frameStepperToggle->toggle(true);
   }
 
   if (PlayLayer::get())
@@ -402,9 +402,9 @@ void Global::frameStepperOff() {
     g.frameStepperMusicTime = 0;
   }
 
-  if (g.layer) {
-    if (static_cast<RecordLayer *>(g.layer)->frameStepperToggle)
-      static_cast<RecordLayer *>(g.layer)->frameStepperToggle->toggle(false);
+  if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+    if (layer->frameStepperToggle)
+      layer->frameStepperToggle->toggle(false);
   }
 
   Interface::updateButtons();
