@@ -388,6 +388,10 @@ void RecordLayer::openLoadMacro(CCObject *) {
       static_cast<geode::Popup *>(this), nullptr);
 }
 
+void RecordLayer::openMacroSwapper(CCObject *) {
+  MacroSwapperLayer::open();
+}
+
 RecordLayer *RecordLayer::openMenu(bool instant) {
   auto &g = Global::get();
   PlayLayer *pl = PlayLayer::get();
@@ -1505,6 +1509,23 @@ bool RecordLayer::setup() {
 
   btn->setPosition(
       ccp(-115, 34));
+
+  menu->addChild(btn);
+
+  btnSprite =
+      ButtonSprite::create("Slots");
+
+  btnSprite->setScale(0.54f);
+
+  btn =
+      CCMenuItemSpriteExtra::create(
+          btnSprite,
+          this,
+          menu_selector(
+              RecordLayer::openMacroSwapper));
+
+  btn->setPosition(
+      ccp(3, 34));
 
   menu->addChild(btn);
 
