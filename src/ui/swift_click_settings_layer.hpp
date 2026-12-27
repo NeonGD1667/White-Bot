@@ -9,7 +9,7 @@ private:
   TextInput *countInput = nullptr;
   TextInput *keyInput = nullptr;
 
-  STATIC_CREATE(SwiftClickSettingsLayer, 200, 150)
+  public:\n  STATIC_CREATE(SwiftClickSettingsLayer, 200, 150)\n  private:
 
   // Geode v6: TextInput callbacks replace the removed TextInputDelegate.
   void textChanged() {
