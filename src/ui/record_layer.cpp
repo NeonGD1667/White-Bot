@@ -912,8 +912,7 @@ void RecordLayer::toggleSetting(CCObject *obj) {
           "PathFinder disabled.");
 
     if (g.layer)
-      static_cast<RecordLayer *>(g.layer)
-          ->onClose(nullptr);
+      g.layer->onClose(nullptr);
   }
 
   if (id == "macro_coin_finder") {
