@@ -1,4 +1,3 @@
-
 #include "wb_tab_menu.hpp"
 #include "record_layer.hpp"
 #include "game_ui.hpp"
@@ -25,8 +24,11 @@
 #include "../renderer/renderer.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <string>
+#include <vector>
 
 using namespace geode::prelude;
 
@@ -50,15 +52,49 @@ enum PlusId : int {
 
 namespace {
 
-CCSprite* makeTabLabel(char const* text, bool active) {
-    auto* bg = CCScale9Sprite::create("square02b_001.png");
-    if (!bg) return nullptr;
+constexpr char const* kTabNames[] = {
+    "Record",
+    "Settings",
+    "Render",
+    "Render Set.",
+    "Index",
+    "Animation"
+};
 
-    bg->setContentSize({92.f, 24.f});
-    bg->setColor(active ? ccc3(45, 130, 210) : ccc3(32, 34, 48));
+// CCSprite* is required by CCMenuItemSpriteExtra::create.
+CCSprite* makeTabLabel(char const* text, bool active) {
+    auto* bg = CCSprite::createWithSpriteFrameName(
+        "square02b_001.png"
+    );
+
+    if (!bg) {
+        bg = CCSprite::create("square02b_001.png");
+    }
+
+    if (!bg) {
+        return nullptr;
+    }
+
+    auto const originalSize = bg->getContentSize();
+
+    if (originalSize.width > 0.f && originalSize.height > 0.f) {
+        bg->setScaleX(92.f / originalSize.width);
+        bg->setScaleY(24.f / originalSize.height);
+    }
+
+    bg->setColor(
+        active
+            ? ccc3(45, 130, 210)
+            : ccc3(32, 34, 48)
+    );
+
     bg->setOpacity(active ? 240 : 170);
 
-    auto* lbl = CCLabelBMFont::create(text, "bigFont.fnt");
+    auto* lbl = CCLabelBMFont::create(
+        text,
+        "bigFont.fnt"
+    );
+
     if (lbl) {
         lbl->setScale(0.26f);
         lbl->setPosition(bg->getContentSize() / 2);
@@ -74,10 +110,17 @@ CCMenuItemToggler* makeToggle(
     bool on,
     char const* id
 ) {
-    auto* off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-    auto* onSpr = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+    auto* off = CCSprite::createWithSpriteFrameName(
+        "GJ_checkOff_001.png"
+    );
 
-    if (!off || !onSpr) return nullptr;
+    auto* onSpr = CCSprite::createWithSpriteFrameName(
+        "GJ_checkOn_001.png"
+    );
+
+    if (!off || !onSpr) {
+        return nullptr;
+    }
 
     off->setScale(0.5f);
     onSpr->setScale(0.5f);
@@ -89,7 +132,9 @@ CCMenuItemToggler* makeToggle(
         sel
     );
 
-    if (!toggle) return nullptr;
+    if (!toggle) {
+        return nullptr;
+    }
 
     toggle->setID(id);
     toggle->toggle(on);
@@ -97,7 +142,10 @@ CCMenuItemToggler* makeToggle(
     return toggle;
 }
 
-ccColor3B settingColor(char const* key, ccColor3B fallback) {
+ccColor3B settingColor(
+    char const* key,
+    ccColor3B fallback
+) {
     try {
         return Mod::get()->getSettingValue<ccColor3B>(key);
     } catch (...) {
@@ -132,7 +180,9 @@ bool WbGlowSlide::init(
     float speed,
     float fadePeriod
 ) {
-    if (!CCNode::init()) return false;
+    if (!CCNode::init()) {
+        return false;
+    }
 
     m_baseSize = size;
     m_size = size;
@@ -162,9 +212,7 @@ bool WbGlowSlide::init(
         m_slice->setOpacity(m_peakOpacity);
         m_slice->setAnchorPoint({0.5f, 0.5f});
 
-        // CCScale9Sprite in the current SDK does not expose
-        // setBlendFunc(), so retain normal alpha blending.
-
+        // Keep normal alpha blending for SDK compatibility.
         addChild(m_slice);
     }
 
@@ -190,7 +238,9 @@ void WbGlowSlide::update(float dt) {
         m_fadeT -= std::floor(m_fadeT);
     }
 
-    float wave = 0.5f + 0.5f * std::sin(m_fadeT * kTau);
+    float wave =
+        0.5f + 0.5f * std::sin(m_fadeT * kTau);
+
     float alpha = 0.15f + 0.85f * wave;
 
     m_morphT += dt / m_morphPeriod;
@@ -292,7 +342,11 @@ void WbTabMenuLayer::openMenu(CCObject*) {
 }
 
 bool WbTabMenuLayer::init() {
-    if (!geode::Popup::init(440.f, 280.f, "GJ_square02.png")) {
+    if (!geode::Popup::init(
+        440.f,
+        280.f,
+        "GJ_square02.png"
+    )) {
         return false;
     }
 
@@ -306,6 +360,11 @@ bool WbTabMenuLayer::init() {
 
     // Glow layer
     m_glowLayer = CCNode::create();
+
+    if (!m_glowLayer) {
+        return false;
+    }
+
     m_glowLayer->setID("wb-glow-layer");
 
     auto* mask = CCScale9Sprite::create(
@@ -345,6 +404,11 @@ bool WbTabMenuLayer::init() {
     spawnGlowSlides();
 
     m_content = CCNode::create();
+
+    if (!m_content) {
+        return false;
+    }
+
     m_content->setContentSize(m_mainLayer->getContentSize());
     m_mainLayer->addChild(m_content, 1);
 
@@ -370,7 +434,13 @@ bool WbTabMenuLayer::init() {
         Mod::get()->getSavedValue<bool>("menu_rgb_ui", false)
     ) {
         this->addChild(
-            RGBEffect::createTree(60.f, 0.8f, 0.85f, 10.f, true)
+            RGBEffect::createTree(
+                60.f,
+                0.8f,
+                0.85f,
+                10.f,
+                true
+            )
         );
     }
 
@@ -413,7 +483,9 @@ void WbTabMenuLayer::applyMenuChrome() {
 }
 
 void WbTabMenuLayer::spawnGlowSlides() {
-    if (!m_glowLayer) return;
+    if (!m_glowLayer) {
+        return;
+    }
 
     m_glowLayer->removeAllChildren();
 
@@ -440,7 +512,9 @@ void WbTabMenuLayer::spawnGlowSlides() {
         );
     }
 
-    if (!enabled) return;
+    if (!enabled) {
+        return;
+    }
 
     if (Mod::get()->getSavedValue<bool>("menu_rgb_ui", false)) {
         Mod::get()->setSavedValue("menu_rgb_ui", false);
@@ -541,19 +615,13 @@ void WbTabMenuLayer::onClose(CCObject* sender) {
 
 void WbTabMenuLayer::buildSideTabs() {
     m_tabMenu = CCMenu::create();
-    if (!m_tabMenu) return;
+
+    if (!m_tabMenu) {
+        return;
+    }
 
     m_tabMenu->setPosition({0, 0});
     m_mainLayer->addChild(m_tabMenu, 5);
-
-    char const* names[] = {
-        "Record",
-        "Settings",
-        "Render",
-        "Render Set.",
-        "Index",
-        "Animation"
-    };
 
     float const rightX = m_size.width / 2.f - 50.f;
     float y = m_size.height / 2.f - 48.f;
@@ -561,8 +629,14 @@ void WbTabMenuLayer::buildSideTabs() {
     m_tabButtons.clear();
 
     for (int i = 0; i < static_cast<int>(WbTab::Count); ++i) {
-        auto* sprite = makeTabLabel(names[i], i == 0);
-        if (!sprite) continue;
+        auto* sprite = makeTabLabel(
+            kTabNames[i],
+            i == 0
+        );
+
+        if (!sprite) {
+            continue;
+        }
 
         auto* button = CCMenuItemSpriteExtra::create(
             sprite,
@@ -570,7 +644,9 @@ void WbTabMenuLayer::buildSideTabs() {
             menu_selector(WbTabMenuLayer::onTabBtn)
         );
 
-        if (!button) continue;
+        if (!button) {
+            continue;
+        }
 
         button->setTag(i);
         button->setPosition({rightX, y});
@@ -584,7 +660,10 @@ void WbTabMenuLayer::buildSideTabs() {
 
 void WbTabMenuLayer::onTabBtn(CCObject* sender) {
     auto* node = static_cast<CCNode*>(sender);
-    if (!node) return;
+
+    if (!node) {
+        return;
+    }
 
     selectTab(
         static_cast<WbTab>(node->getTag())
@@ -598,23 +677,24 @@ void WbTabMenuLayer::selectTab(WbTab tab) {
 
     m_tab = tab;
 
-    char const* names[] = {
-        "Record",
-        "Settings",
-        "Render",
-        "Render Set.",
-        "Index",
-        "Animation"
-    };
+    for (auto* button : m_tabButtons) {
+        if (!button) {
+            continue;
+        }
 
-    for (int i = 0; i < static_cast<int>(m_tabButtons.size()); ++i) {
+        int index = button->getTag();
+
+        if (index < 0 || index >= static_cast<int>(WbTab::Count)) {
+            continue;
+        }
+
         auto* sprite = makeTabLabel(
-            names[i],
-            i == static_cast<int>(tab)
+            kTabNames[index],
+            index == static_cast<int>(tab)
         );
 
         if (sprite) {
-            m_tabButtons[i]->setSprite(sprite);
+            button->setSprite(sprite);
         }
     }
 
@@ -655,10 +735,15 @@ void WbTabMenuLayer::clearContent() {
         m_content->removeAllChildren();
     }
 
-    if (!m_content) return;
+    if (!m_content) {
+        return;
+    }
 
     m_contentMenu = CCMenu::create();
-    if (!m_contentMenu) return;
+
+    if (!m_contentMenu) {
+        return;
+    }
 
     m_contentMenu->setPosition(m_size / 2);
     m_content->addChild(m_contentMenu);
@@ -671,7 +756,9 @@ void WbTabMenuLayer::addToggleGrid(
     float colGap,
     float rowGap
 ) {
-    if (!menu || !m_content) return;
+    if (!menu || !m_content) {
+        return;
+    }
 
     float const leftX = -150.f;
 
@@ -759,10 +846,16 @@ void WbTabMenuLayer::addToggleGrid(
 
 void WbTabMenuLayer::onToggle(CCObject* sender) {
     auto* toggle = static_cast<CCMenuItemToggler*>(sender);
-    if (!toggle) return;
+
+    if (!toggle) {
+        return;
+    }
 
     std::string id = toggle->getID();
-    if (id.empty()) return;
+
+    if (id.empty()) {
+        return;
+    }
 
     bool value = !toggle->isToggled();
 
@@ -770,38 +863,47 @@ void WbTabMenuLayer::onToggle(CCObject* sender) {
 
     auto& g = Global::get();
 
-    if (id == "macro_speedhack_enabled")
+    if (id == "macro_speedhack_enabled") {
         g.speedhackEnabled = value;
+    }
 
-    if (id == "macro_tps_enabled")
+    if (id == "macro_tps_enabled") {
         g.tpsEnabled = value;
+    }
 
     if (id == "macro_frame_stepper") {
         g.frameStepper = value;
 
-        if (value)
+        if (value) {
             Global::frameStepperOn();
-        else
+        } else {
             Global::frameStepperOff();
+        }
     }
 
-    if (id == "macro_show_trajectory")
+    if (id == "macro_show_trajectory") {
         g.showTrajectory = value;
+    }
 
-    if (id == "p2_input_mirror")
+    if (id == "p2_input_mirror") {
         g.p2mirror = value;
+    }
 
-    if (id == "clickbot_enabled")
+    if (id == "clickbot_enabled") {
         g.clickbotEnabled = value;
+    }
 
-    if (id == "macro_layout_mode")
+    if (id == "macro_layout_mode") {
         g.layoutMode = value;
+    }
 
-    if (id == "macro_hitboxes")
+    if (id == "macro_hitboxes") {
         FeatureManager::get().setEnabled("hitboxes", value);
+    }
 
-    if (id == "macro_seed_enabled")
+    if (id == "macro_seed_enabled") {
         g.seedEnabled = value;
+    }
 
     if (
         id == "menu_glow_enabled" ||
@@ -888,7 +990,10 @@ void WbTabMenuLayer::onToggle(CCObject* sender) {
 
 void WbTabMenuLayer::onPlus(CCObject* sender) {
     auto* node = static_cast<CCNode*>(sender);
-    if (!node) return;
+
+    if (!node) {
+        return;
+    }
 
     int id = node->getTag();
 
@@ -906,7 +1011,7 @@ void WbTabMenuLayer::onPlus(CCObject* sender) {
             break;
 
         case PlusAutoclicker:
-            AutoclickerSettingsLayer::create()->show();
+            AutoclickerLayer::create()->show();
             break;
 
         case PlusFakeTaps:
@@ -918,7 +1023,7 @@ void WbTabMenuLayer::onPlus(CCObject* sender) {
             break;
 
         case PlusAutosave:
-            AutosaveSettingsLayer::create()->show();
+            AutoSaveLayer::create()->show();
             break;
 
         case PlusPathfinder:
@@ -959,7 +1064,10 @@ void WbTabMenuLayer::onPlus(CCObject* sender) {
 void WbTabMenuLayer::buildRecordTab() {
     auto& g = Global::get();
 
-    auto* title = CCLabelBMFont::create("RECORD", "goldFont.fnt");
+    auto* title = CCLabelBMFont::create(
+        "RECORD",
+        "goldFont.fnt"
+    );
 
     if (title) {
         title->setScale(0.42f);
@@ -969,10 +1077,11 @@ void WbTabMenuLayer::buildRecordTab() {
 
     char const* status = "Idle";
 
-    if (g.state == state::recording)
+    if (g.state == state::recording) {
         status = "Recording";
-    else if (g.state == state::playing)
+    } else if (g.state == state::playing) {
         status = "Playing";
+    }
 
     auto* statusLabel = CCLabelBMFont::create(
         status,
@@ -998,7 +1107,9 @@ void WbTabMenuLayer::buildRecordTab() {
             0.55f
         );
 
-        if (!sprite) return;
+        if (!sprite) {
+            return;
+        }
 
         sprite->setScale(0.62f);
 
@@ -1008,7 +1119,9 @@ void WbTabMenuLayer::buildRecordTab() {
             selector
         );
 
-        if (!button) return;
+        if (!button) {
+            return;
+        }
 
         button->setPosition(position);
         m_contentMenu->addChild(button);
@@ -1029,37 +1142,43 @@ void WbTabMenuLayer::buildRecordTab() {
     );
 
     addButton(
-        "Save", "GJ_button_04.png",
+        "Save",
+        "GJ_button_04.png",
         menu_selector(WbTabMenuLayer::onSave),
         {-105.f, 24.f}
     );
 
     addButton(
-        "Load", "GJ_button_04.png",
+        "Load",
+        "GJ_button_04.png",
         menu_selector(WbTabMenuLayer::onLoad),
         {-15.f, 24.f}
     );
 
     addButton(
-        "Editor", "GJ_button_05.png",
+        "Editor",
+        "GJ_button_05.png",
         menu_selector(WbTabMenuLayer::onEditor),
         {-105.f, -10.f}
     );
 
     addButton(
-        "Timeline", "GJ_button_05.png",
+        "Timeline",
+        "GJ_button_05.png",
         menu_selector(WbTabMenuLayer::onTimeline),
         {-15.f, -10.f}
     );
 
     addButton(
-        "Features", "GJ_button_03.png",
+        "Features",
+        "GJ_button_03.png",
         menu_selector(WbTabMenuLayer::onFeatures),
         {-105.f, -44.f}
     );
 
     addButton(
-        "Classic UI", "GJ_button_03.png",
+        "Classic UI",
+        "GJ_button_03.png",
         menu_selector(WbTabMenuLayer::onOpenClassic),
         {-15.f, -44.f}
     );
