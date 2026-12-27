@@ -63,10 +63,12 @@ inline std::vector<Format> priority() {
 inline std::vector<Format> selected() {
     auto raw = Mod::get()->getSavedValue<std::string>("macro_save_selected_formats");
     if (raw.empty()) return { defaultFormat() };
+    if (raw == "-") return {};
     return parse(raw);
 }
 inline void saveSelected(std::vector<Format> const& values) {
-    Mod::get()->setSavedValue("macro_save_selected_formats", join(values));
+    // "-" represents an intentionally empty selection; an unset value means use the default format.
+    Mod::get()->setSavedValue("macro_save_selected_formats", values.empty() ? "-" : join(values));
 }
 inline int save(Format f, std::string const& author, std::string const& desc, std::string const& path) {
     switch (f) {
