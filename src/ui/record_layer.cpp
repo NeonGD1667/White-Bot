@@ -315,16 +315,15 @@ $execute {
         auto &g = Global::get();
         g.frameOffset = value;
 
-        if (g.layer) {
-          static_cast<RecordLayer *>(g.layer)->warningLabel->setString(
-              ("WARNING: Currently recording / playing macros with a frame "
-               "offset of " +
-               std::to_string(value))
-                  .c_str());
-          static_cast<RecordLayer *>(g.layer)->warningLabel->setVisible(
-              value != 0);
-          static_cast<RecordLayer *>(g.layer)->warningSprite->setVisible(
-              value != 0);
+        if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+          if (layer->warningLabel) {
+            layer->warningLabel->setString(
+                ("WARNING: Currently recording / playing macros with a frame "
+                 "offset of " + std::to_string(value)).c_str());
+            layer->warningLabel->setVisible(value != 0);
+          }
+          if (layer->warningSprite)
+            layer->warningSprite->setVisible(value != 0);
         }
       });
 
@@ -343,7 +342,7 @@ $execute {
                       children->lastObject()))
             layer->keyBackClicked();
 
-          static_cast<RecordLayer *>(g.layer)->onClose(nullptr);
+          g.layer->onClose(nullptr);
           RecordLayer::openMenu(true);
         }
       });
@@ -402,7 +401,7 @@ RecordLayer *RecordLayer::openMenu(bool instant) {
   CCObject *child;
 
   if (g.layer)
-    static_cast<RecordLayer *>(g.layer)->onClose(nullptr);
+    g.layer->onClose(nullptr);
 
   if (pl && g.mod->getSavedValue<bool>("menu_pause_on_open")) {
     if (!pl->m_isPaused)
