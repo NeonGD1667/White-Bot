@@ -1,10 +1,10 @@
-#include <libavutil/opt.h>
 #include "recorder.hpp"
 #include "ffmpeg_utils.hpp"
 #include <Geode/loader/Log.hpp>
 #include <algorithm>
 
 extern "C" {
+    #include <libavutil/opt.h>
     #include <libavcodec/avcodec.h>
     #include <libavformat/avformat.h>
     #include <libavutil/imgutils.h>
