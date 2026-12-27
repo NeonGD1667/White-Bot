@@ -610,6 +610,9 @@ void WbTabMenuLayer::spawnGlowSlides() {
 }
 
 void WbTabMenuLayer::onClose(CCObject* sender) {
+    auto& g = Global::get();
+    if (g.layer == this)
+        g.layer = nullptr;
     geode::Popup::onClose(sender);
 }
 
