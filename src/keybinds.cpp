@@ -122,7 +122,7 @@ void handleOpenMenuKeybind(
     auto& g = Global::get();
 
     if (g.layer) {
-        static_cast<RecordLayer*>(g.layer)->onClose(nullptr);
+        g.layer->onClose(nullptr);
         return;
     }
 
