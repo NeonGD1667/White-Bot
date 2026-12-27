@@ -2080,22 +2080,17 @@ void Macro::togglePlaying() {
 
     auto& g = Global::get();
 
-    if (g.layer) {
-        auto* layer =
-            static_cast<RecordLayer*>(
-                g.layer
-            );
-
-        layer->playing->toggle(
-            g.state != state::playing
-        );
-
+    if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+        if (layer->playing)
+            layer->playing->toggle(g.state != state::playing);
         layer->togglePlaying(nullptr);
-    }
-    else {
-        auto* layer =
-            RecordLayer::create();
+    } else {
+        if (g.layer)
+            g.layer->onClose(nullptr);
 
+        auto* layer = RecordLayer::create();
+        if (!layer)
+            return;
         layer->togglePlaying(nullptr);
         layer->onClose(nullptr);
     }
@@ -2107,22 +2102,17 @@ void Macro::toggleRecording() {
 
     auto& g = Global::get();
 
-    if (g.layer) {
-        auto* layer =
-            static_cast<RecordLayer*>(
-                g.layer
-            );
-
-        layer->recording->toggle(
-            g.state != state::recording
-        );
-
+    if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+        if (layer->recording)
+            layer->recording->toggle(g.state != state::recording);
         layer->toggleRecording(nullptr);
-    }
-    else {
-        auto* layer =
-            RecordLayer::create();
+    } else {
+        if (g.layer)
+            g.layer->onClose(nullptr);
 
+        auto* layer = RecordLayer::create();
+        if (!layer)
+            return;
         layer->toggleRecording(nullptr);
         layer->onClose(nullptr);
     }
