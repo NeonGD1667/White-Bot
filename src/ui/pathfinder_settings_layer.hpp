@@ -14,7 +14,9 @@ private:
   TextInput *searchWindowInput = nullptr;
   CCMenuItemToggler *consoleToggle = nullptr;
 
-  public:\n  STATIC_CREATE(PathFinderSettingsLayer, 230, 260)\n  private:
+  public:
+  STATIC_CREATE(PathFinderSettingsLayer, 230, 260)
+  private:
 
   // Geode v6: TextInput callbacks replace the removed TextInputDelegate.
   void textChanged() {
