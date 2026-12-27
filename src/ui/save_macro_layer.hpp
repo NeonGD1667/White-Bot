@@ -3,6 +3,11 @@
 #include "../includes.hpp"
 #include "../utils/utils.hpp"
 
+#include <algorithm>
+#include <array>
+#include <string>
+#include <vector>
+
 namespace wb::macro_save_ui {
 
 enum class Format : int { Gdr, GdrJson, Gdr2, Slc2, Slc3, Wbr, Hydro, Oxy };
@@ -141,7 +146,7 @@ class MacroFormatSettingsLayer : public geode::Popup {
     std::vector<wb::macro_save_ui::Format> m_priority;
     std::vector<CCLabelBMFont*> m_labels;
     int m_selectedRow = 0;
-    CCLabelBMFont* m_defaultLabel = nullptr;
+    ButtonSprite* m_defaultSprite = nullptr;
 
     void refreshRows() {
         for (size_t i = 0; i < m_labels.size(); ++i) {
@@ -160,9 +165,9 @@ class MacroFormatSettingsLayer : public geode::Popup {
         defaultText->setPosition({-75, 77});
         menu->addChild(defaultText);
 
+        m_defaultSprite = ButtonSprite::create(wb::macro_save_ui::name(wb::macro_save_ui::defaultFormat()).c_str(), 90, true, "bigFont.fnt", "GJ_button_04.png", 0, 0.55f);
         auto defaultButton = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create(wb::macro_save_ui::name(wb::macro_save_ui::defaultFormat()).c_str(), 90, true, "bigFont.fnt", "GJ_button_04.png", 0, 0.55f),
-            this, menu_selector(MacroFormatSettingsLayer::onNextDefault));
+            m_defaultSprite, this, menu_selector(MacroFormatSettingsLayer::onNextDefault));
         defaultButton->setPosition({65, 77});
         menu->addChild(defaultButton);
 
@@ -205,7 +210,7 @@ public:
         auto it = std::find(all.begin(), all.end(), current);
         auto next = it == all.end() || ++it == all.end() ? all.front() : *it;
         Mod::get()->setSettingValue<std::string>("default_macro_format", wb::macro_save_ui::name(next));
-        if (m_defaultLabel) m_defaultLabel->setString(wb::macro_save_ui::name(next).c_str());
+        if (m_defaultSprite) m_defaultSprite->setString(wb::macro_save_ui::name(next).c_str());
     }
     void onSelectRow(CCObject* obj) { m_selectedRow = std::clamp(static_cast<int>(obj->getTag()), 0, 7); refreshRows(); }
     void onMoveUp(CCObject*) {
