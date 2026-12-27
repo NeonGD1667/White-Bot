@@ -326,7 +326,7 @@ void WbGlowSlide::update(float dt) {
 WbTabMenuLayer* WbTabMenuLayer::create() {
     auto* ret = new WbTabMenuLayer();
 
-    if (ret && ret->init()) {
+    if (ret && ret->initMenu()) {
         ret->autorelease();
         return ret;
     }
@@ -341,7 +341,7 @@ void WbTabMenuLayer::openMenu(CCObject*) {
     }
 }
 
-bool WbTabMenuLayer::init() {
+bool WbTabMenuLayer::initMenu() {
     if (!geode::Popup::init(
         440.f,
         280.f,
