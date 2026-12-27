@@ -97,7 +97,7 @@ public:
     void onPresets(CCObject*);
 
 protected:
-    bool init();
+    bool initMenu();
 
     void clearContent();
     void buildSideTabs();
