@@ -86,7 +86,7 @@
         "keybind_macro_swapper": {
             "type": "keybind",
             "name": "Macro Swapper",
-            "description": "Opens the Macro Swapper.",
+            "description": "Loads and starts playback of the other assigned macro slot.",
             "default": "F6"
         },
         "editor_keybinds": {
