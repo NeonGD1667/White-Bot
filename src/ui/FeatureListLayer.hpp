@@ -12,9 +12,10 @@ using namespace geode::prelude;
 class FeatureListLayer : public Popup {
 public:
     static FeatureListLayer* create();
-    bool setup() override;
 
 private:
+    bool initMenu();
+
     ScrollLayer* m_scroll = nullptr;
     CCNode* m_content = nullptr;
 
