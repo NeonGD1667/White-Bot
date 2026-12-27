@@ -2088,11 +2088,11 @@ void Macro::togglePlaying() {
         if (g.layer)
             g.layer->onClose(nullptr);
 
-        auto* layer = RecordLayer::create();
-        if (!layer)
+        auto* newLayer = RecordLayer::create();
+        if (!newLayer)
             return;
-        layer->togglePlaying(nullptr);
-        layer->onClose(nullptr);
+        newLayer->togglePlaying(nullptr);
+        newLayer->onClose(nullptr);
     }
 }
 
@@ -2110,11 +2110,11 @@ void Macro::toggleRecording() {
         if (g.layer)
             g.layer->onClose(nullptr);
 
-        auto* layer = RecordLayer::create();
-        if (!layer)
+        auto* newLayer = RecordLayer::create();
+        if (!newLayer)
             return;
-        layer->toggleRecording(nullptr);
-        layer->onClose(nullptr);
+        newLayer->toggleRecording(nullptr);
+        newLayer->onClose(nullptr);
     }
 }
 
