@@ -275,8 +275,9 @@ class $modify(EndLevelLayer) {
     }
 
     if (g.layer) {
-      static_cast<RecordLayer *>(g.layer)->cursorWasHidden = false;
-      static_cast<RecordLayer *>(g.layer)->onClose(nullptr);
+      if (auto* recordLayer = typeinfo_cast<RecordLayer*>(g.layer))
+        recordLayer->cursorWasHidden = false;
+      g.layer->onClose(nullptr);
     }
 
     if (!g.safeMode)
