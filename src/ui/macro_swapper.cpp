@@ -10,7 +10,7 @@ constexpr char const* kSlot2Key = "macro_swap_slot_2";
 constexpr char const* kActiveSlotKey = "macro_swap_active_slot";
 
 std::string basename(asp::fs::Path const& path) {
-    return path.filename().string();
+    return wbfs::filename(path);
 }
 
 void showLoadError(std::string const& message) {
@@ -36,6 +36,20 @@ void MacroSwapperLayer::open() {
     auto* popup = create();
     if (popup)
         popup->show();
+}
+
+void MacroSwapperLayer::handleHotkey() {
+    int active = Mod::get()->getSavedValue<int>(kActiveSlotKey, -1);
+    int target = active == 0 ? 1 : 0;
+    if (active == -1) {
+        if (slotPath(0).empty() && !slotPath(1).empty())
+            target = 1;
+    }
+    if (slotPath(0).empty() && slotPath(1).empty()) {
+        open();
+        return;
+    }
+    loadSlot(target);
 }
 
 std::string MacroSwapperLayer::slotPath(int slot) {
@@ -77,7 +91,8 @@ bool MacroSwapperLayer::setup() {
     m_slot2Label = addLabel("Not assigned", {12.f, 8.f}, 0.43f);
 
     auto addButton = [menu, this](char const* text, cocos2d::CCPoint pos, cocos2d::SEL_MenuHandler callback) {
-        auto* sprite = ButtonSprite::create(text, 75, true, "goldFont.fnt", "GJ_button_01.png", 20.f, 0.6f);
+        auto* sprite = ButtonSprite::create(text);
+        sprite->setScale(0.55f);
         auto* item = CCMenuItemSpriteExtra::create(sprite, this, callback);
         item->setPosition(pos);
         menu->addChild(item);
