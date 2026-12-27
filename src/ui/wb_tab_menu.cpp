@@ -649,7 +649,7 @@ void WbTabMenuLayer::buildSideTabs() {
     m_mainLayer->addChild(m_tabMenu, 5);
 
     float const rightX = 70.f;
-    float y = m_size.height / 2.f - 48.f;
+    float y = m_size.height - 52.f;
 
     m_tabButtons.clear();
 
@@ -679,7 +679,7 @@ void WbTabMenuLayer::buildSideTabs() {
         m_tabMenu->addChild(button);
         m_tabButtons.push_back(button);
 
-        y -= 30.f;
+        y -= 38.f;
     }
 }
 
@@ -1289,7 +1289,7 @@ void WbTabMenuLayer::buildSettingsTab() {
     addToggleGrid(
         m_contentMenu,
         rows,
-        132.f,
+        112.f,
         160.f,
         20.f
     );
