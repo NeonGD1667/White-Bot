@@ -17,6 +17,7 @@ public:
     void onLoadSlot2(CCObject*);
 
     void refresh();
+    static void handleHotkey();
 
 private:
     CCLabelBMFont* m_slot1Label = nullptr;
