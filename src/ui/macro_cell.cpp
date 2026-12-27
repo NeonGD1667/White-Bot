@@ -207,9 +207,7 @@ void MacroCell::handleLoad() {
     }
 
     if (!newLayer)
-        newLayer = g.layer != nullptr
-            ? static_cast<RecordLayer*>(g.layer)
-            : nullptr;
+        newLayer = typeinfo_cast<RecordLayer*>(g.layer);
 
     if (newLayer)
         newLayer->updateTPS();
