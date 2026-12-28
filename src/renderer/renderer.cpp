@@ -590,7 +590,6 @@ void Renderer::start() {
       if (res.isErr() && (initSettings.m_codec == "h264_mediacodec" ||
                           initSettings.m_codec == "h264_videotoolbox")) {
         log::warn("Hardware encoder failed: {}", res.unwrapErr());
-        ffmpeg.stop();
         initSettings.m_codec = "libx264";
         res = ffmpeg.init(initSettings);
       }

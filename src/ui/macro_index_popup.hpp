@@ -18,6 +18,7 @@
 // Chỉ include file này từ record_layer.cpp.
 
 #include "../includes.hpp"
+#include "../utils/safe_parse.hpp"
 #include "rgb_effect.hpp"
 
 #include <Geode/ui/Notification.hpp>
