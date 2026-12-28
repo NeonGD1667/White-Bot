@@ -7,6 +7,7 @@
 #include "render_presets_layer.hpp"
 #include "FeatureListLayer.hpp"
 #include "macro_editor.hpp"
+#include <Geode/ui/ScrollLayer.hpp>
 #include "macro_index_popup.hpp"
 #include "macro_timeline_layer.hpp"
 #include "noclip_settings_layer.hpp"
@@ -67,21 +68,20 @@ constexpr char const* kTabNames[] = {
 CCSprite* makeTabLabel(char const* text, bool active) {
     auto* holder = CCSprite::create();
     if (!holder) return nullptr;
-    holder->setContentSize({132.f, 26.f});
+    holder->setContentSize({86.f, 22.f});
 
-    // square02b_001.png is a file, not a sprite frame
-    if (auto* bg = CCScale9Sprite::create("square02b_001.png", {0, 0, 80, 80})) {
-        bg->setScale(0.3f);
-        bg->setContentSize({132.f / 0.3f, 26.f / 0.3f});
-        bg->setColor(active ? ccc3(45, 130, 210) : ccc3(24, 28, 40));
-        bg->setOpacity(active ? 240 : 170);
-        bg->setPosition({66.f, 13.f});
-        holder->addChild(bg);
+    if (auto* box = CCScale9Sprite::create("square02b_001.png", {0, 0, 80, 80})) {
+        box->setScale(0.2f);
+        box->setContentSize({86.f / 0.2f, 22.f / 0.2f});
+        box->setColor(active ? ccc3(135, 215, 255) : ccc3(30, 34, 44));
+        box->setPosition({43.f, 11.f});
+        holder->addChild(box);
     }
 
     if (auto* lbl = CCLabelBMFont::create(text, "bigFont.fnt")) {
-        lbl->limitLabelWidth(120.f, 0.4f, 0.1f);
-        lbl->setPosition({66.f, 13.f});
+        lbl->limitLabelWidth(76.f, 0.34f, 0.1f);
+        lbl->setColor(active ? ccc3(20, 30, 45) : ccc3(170, 185, 205));
+        lbl->setPosition({43.f, 11.f});
         holder->addChild(lbl, 1);
     }
 
@@ -347,21 +347,22 @@ bool WbTabMenuLayer::initMenu() {
 
     applyMenuChrome();
 
-    // Left navigation rail, matching the compact dark settings layout.
-    if (auto* rail = CCScale9Sprite::create(
-        "square02b_001.png", {0, 0, 80, 80}
-    )) {
-        rail->setContentSize({142.f, m_size.height - 26.f});
-        rail->setPosition({70.f, m_size.height * 0.5f});
-        rail->setColor(ccc3(13, 16, 27));
-        rail->setOpacity(238);
-        m_mainLayer->addChild(rail, 0);
+    // One full-width content card under the tab bar
+    if (auto* panel = CCScale9Sprite::create("square02b_001.png", {0, 0, 80, 80})) {
+        panel->setScale(0.25f);
+        panel->setContentSize({540.f / 0.25f, 248.f / 0.25f});
+        panel->setColor(ccc3(22, 25, 33));
+        panel->setOpacity(240);
+        panel->setPosition({m_size.width / 2, 154.f});
+        m_mainLayer->addChild(panel, 0);
     }
 
-    // A 9-slice thinner than its corners draws as wide bands, so use a plain quad
-    if (auto* divider = CCLayerColor::create({72, 82, 108, 150}, 2.f, m_size.height - 42.f)) {
-        divider->setPosition({144.f, 21.f});
-        m_mainLayer->addChild(divider, 0);
+    // Status bar, refreshed whenever a tab is selected
+    if (auto* status = CCLabelBMFont::create(" ", "bigFont.fnt")) {
+        status->setID("wb-status");
+        status->setColor(ccc3(135, 215, 255));
+        status->setPosition({m_size.width / 2, 17.f});
+        m_mainLayer->addChild(status, 2);
     }
 
     // Glow layer
@@ -416,7 +417,8 @@ bool WbTabMenuLayer::initMenu() {
     }
 
     m_content->setContentSize(m_mainLayer->getContentSize());
-    m_content->setPosition({75.f, 0.f});
+    m_content->setScale(0.84f);
+    m_content->setPosition({53.f, 17.f});
     m_mainLayer->addChild(m_content, 1);
 
     buildSideTabs();
@@ -633,8 +635,7 @@ void WbTabMenuLayer::buildSideTabs() {
     m_tabMenu->setPosition({0, 0});
     m_mainLayer->addChild(m_tabMenu, 5);
 
-    float const rightX = 70.f;
-    float y = m_size.height - 52.f;
+    float const y = m_size.height - 46.f;
 
     m_tabButtons.clear();
 
@@ -659,12 +660,10 @@ void WbTabMenuLayer::buildSideTabs() {
         }
 
         button->setTag(i);
-        button->setPosition({rightX, y});
+        button->setPosition({55.f + i * 90.f, y});
 
         m_tabMenu->addChild(button);
         m_tabButtons.push_back(button);
-
-        y -= 38.f;
     }
 }
 
@@ -706,6 +705,15 @@ void WbTabMenuLayer::selectTab(WbTab tab) {
         if (sprite) {
             button->setSprite(sprite);
         }
+    }
+
+    if (auto* status = static_cast<CCLabelBMFont*>(m_mainLayer->getChildByID("wb-status"))) {
+        auto& g = Global::get();
+        char const* state = g.state == state::recording ? "Recording"
+            : g.state == state::playing ? "Playing" : "Idle";
+        status->setString(fmt::format("{}  |  {} inputs  |  {:.0f} TPS",
+            state, g.macro.inputs.size(), g.macro.framerate).c_str());
+        status->limitLabelWidth(420.f, 0.35f, 0.1f);
     }
 
     clearContent();
@@ -770,7 +778,36 @@ void WbTabMenuLayer::addToggleGrid(
         return;
     }
 
-    float const leftX = -150.f;
+    // Long lists scroll; short grids stay below the buttons
+    bool const scrolls = rows.size() > 8;
+    float const leftX = -180.f;
+    colGap = 190.f;
+
+    CCNode* labelParent = m_content;
+    CCPoint labelOrigin = m_size / 2;
+
+    if (scrolls) {
+        float const viewW = 390.f, viewH = 236.f;
+        rowGap = 31.f;
+        float const innerH = std::max(viewH, ((rows.size() + 1) / 2) * rowGap);
+
+        auto* scroll = ScrollLayer::create({viewW, viewH});
+        scroll->setPosition({m_size.width / 2 - 200.f, m_size.height / 2 - 118.f});
+        scroll->m_contentLayer->setContentSize({viewW, innerH});
+        m_content->addChild(scroll);
+
+        auto* inner = CCMenu::create();
+        inner->setPosition({200.f, innerH});
+        scroll->m_contentLayer->addChild(inner);
+        menu = inner;
+
+        labelParent = scroll->m_contentLayer;
+        labelOrigin = {200.f, innerH};
+        startY = -rowGap / 2;
+        scroll->moveToTop();
+    }
+
+    float const toggleScale = std::min(0.68f, (rowGap - 1.f) / 33.f);
 
     for (size_t i = 0; i < rows.size(); ++i) {
         auto const& row = rows[i];
@@ -798,6 +835,7 @@ void WbTabMenuLayer::addToggleGrid(
         );
 
         if (toggle) {
+            toggle->setScale(toggleScale);
             toggle->setPosition({x, y});
             menu->addChild(toggle);
         }
@@ -808,14 +846,14 @@ void WbTabMenuLayer::addToggleGrid(
         );
 
         if (label) {
-            label->setScale(0.26f);
+            label->limitLabelWidth(130.f, 0.4f, 0.1f);
             label->setAnchorPoint({0.f, 0.5f});
 
             label->setPosition(
-                m_size / 2 + ccp(x + 12.f, y)
+                labelOrigin + ccp(x + 16.f, y)
             );
 
-            m_content->addChild(label);
+            labelParent->addChild(label);
         }
 
         if (row.hasPlus && row.plusId != PlusNone) {
@@ -843,7 +881,7 @@ void WbTabMenuLayer::addToggleGrid(
                 if (plus) {
                     plus->setTag(row.plusId);
                     plus->setPosition({
-                        x + colGap - 38.f,
+                        x + 166.f,
                         y
                     });
 
@@ -1085,25 +1123,6 @@ void WbTabMenuLayer::buildRecordTab() {
         m_content->addChild(title);
     }
 
-    char const* status = "Idle";
-
-    if (g.state == state::recording) {
-        status = "Recording";
-    } else if (g.state == state::playing) {
-        status = "Playing";
-    }
-
-    auto* statusLabel = CCLabelBMFont::create(
-        status,
-        "chatFont.fnt"
-    );
-
-    if (statusLabel) {
-        statusLabel->setScale(0.5f);
-        statusLabel->setPosition(m_size / 2 + ccp(-10.f, 111.f));
-        m_content->addChild(statusLabel);
-    }
-
     auto addButton = [&](
         char const* text,
         char const* frame,
@@ -1212,20 +1231,6 @@ void WbTabMenuLayer::buildRecordTab() {
         22.f
     );
 
-    auto* info = CCLabelBMFont::create(
-        fmt::format(
-            "Inputs: {} | {:.0f} FPS",
-            g.macro.inputs.size(),
-            g.macro.framerate
-        ).c_str(),
-        "chatFont.fnt"
-    );
-
-    if (info) {
-        info->setScale(0.38f);
-        info->setPosition(m_size / 2 + ccp(-10.f, -154.f));
-        m_content->addChild(info);
-    }
 }
 
 // -------------------- Settings tab --------------------
