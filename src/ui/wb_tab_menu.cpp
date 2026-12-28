@@ -62,46 +62,29 @@ constexpr char const* kTabNames[] = {
 };
 
 // CCSprite* is required by CCMenuItemSpriteExtra::create.
+// An empty holder keeps the background and label from being stretched.
 CCSprite* makeTabLabel(char const* text, bool active) {
-    auto* bg = CCSprite::createWithSpriteFrameName(
-        "square02b_001.png"
-    );
+    auto* holder = CCSprite::create();
+    if (!holder) return nullptr;
+    holder->setContentSize({132.f, 26.f});
 
-    if (!bg) {
-        bg = CCSprite::create("square02b_001.png");
+    // square02b_001.png is a file, not a sprite frame
+    if (auto* bg = CCScale9Sprite::create("square02b_001.png", {0, 0, 80, 80})) {
+        bg->setScale(0.3f);
+        bg->setContentSize({132.f / 0.3f, 26.f / 0.3f});
+        bg->setColor(active ? ccc3(45, 130, 210) : ccc3(24, 28, 40));
+        bg->setOpacity(active ? 240 : 170);
+        bg->setPosition({66.f, 13.f});
+        holder->addChild(bg);
     }
 
-    if (!bg) {
-        return nullptr;
+    if (auto* lbl = CCLabelBMFont::create(text, "bigFont.fnt")) {
+        lbl->limitLabelWidth(120.f, 0.4f, 0.1f);
+        lbl->setPosition({66.f, 13.f});
+        holder->addChild(lbl, 1);
     }
 
-    auto const originalSize = bg->getContentSize();
-
-    if (originalSize.width > 0.f && originalSize.height > 0.f) {
-        bg->setScaleX(132.f / originalSize.width);
-        bg->setScaleY(26.f / originalSize.height);
-    }
-
-    bg->setColor(
-        active
-            ? ccc3(12, 16, 26)
-            : ccc3(24, 28, 40)
-    );
-
-    bg->setOpacity(active ? 250 : 205);
-
-    auto* lbl = CCLabelBMFont::create(
-        text,
-        "bigFont.fnt"
-    );
-
-    if (lbl) {
-        lbl->setScale(0.29f);
-        lbl->setPosition(bg->getContentSize() / 2);
-        bg->addChild(lbl);
-    }
-
-    return bg;
+    return holder;
 }
 
 CCMenuItemToggler* makeToggle(
@@ -355,6 +338,11 @@ bool WbTabMenuLayer::initMenu() {
     if (m_closeBtn) {
         m_closeBtn->setScale(0.65f);
     }
+
+    auto const win = CCDirector::get()->getWinSize();
+    float const fit = std::min({1.f, (win.width - 12.f) / m_size.width, (win.height - 12.f) / m_size.height});
+    m_noElasticity = true; // the open animation would reset the scale
+    m_mainLayer->setScale(fit);
 
     applyMenuChrome();
 
@@ -1096,7 +1084,7 @@ void WbTabMenuLayer::buildRecordTab() {
 
     if (title) {
         title->setScale(0.42f);
-        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 128.f));
         m_content->addChild(title);
     }
 
@@ -1115,7 +1103,7 @@ void WbTabMenuLayer::buildRecordTab() {
 
     if (statusLabel) {
         statusLabel->setScale(0.5f);
-        statusLabel->setPosition(m_size / 2 + ccp(-10.f, 120.f));
+        statusLabel->setPosition(m_size / 2 + ccp(-10.f, 111.f));
         m_content->addChild(statusLabel);
     }
 
@@ -1238,7 +1226,7 @@ void WbTabMenuLayer::buildRecordTab() {
 
     if (info) {
         info->setScale(0.38f);
-        info->setPosition(m_size / 2 + ccp(-10.f, -145.f));
+        info->setPosition(m_size / 2 + ccp(-10.f, -154.f));
         m_content->addChild(info);
     }
 }
@@ -1253,7 +1241,7 @@ void WbTabMenuLayer::buildSettingsTab() {
 
     if (title) {
         title->setScale(0.4f);
-        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 128.f));
         m_content->addChild(title);
     }
 
@@ -1322,7 +1310,7 @@ void WbTabMenuLayer::buildRenderTab() {
 
     if (title) {
         title->setScale(0.42f);
-        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 128.f));
         m_content->addChild(title);
     }
 
@@ -1419,7 +1407,7 @@ void WbTabMenuLayer::buildRenderSettingsTab() {
 
     if (title) {
         title->setScale(0.38f);
-        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 128.f));
         m_content->addChild(title);
     }
 
@@ -1472,7 +1460,7 @@ void WbTabMenuLayer::buildIndexTab() {
 
     if (title) {
         title->setScale(0.42f);
-        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 128.f));
         m_content->addChild(title);
     }
 
@@ -1531,7 +1519,7 @@ void WbTabMenuLayer::buildAnimationTab() {
 
     if (title) {
         title->setScale(0.42f);
-        title->setPosition(m_size / 2 + ccp(-10.f, 140.f));
+        title->setPosition(m_size / 2 + ccp(-10.f, 128.f));
         m_content->addChild(title);
     }
 

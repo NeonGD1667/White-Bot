@@ -111,20 +111,14 @@ CCSprite* loadLogoSprite(char const* file) {
     if (!file || !*file)
         return nullptr;
 
-    // Geode packs resources/logos/<file> into the resource bundle.
-    std::string spritePath = std::string("logos/") + file;
+    // Geode flattens "files" resources into the mod resources folder.
+    // Check first: CCSprite::create returns a placeholder for missing files.
+    auto path = Mod::get()->getResourcesDir() / file;
+    std::error_code ec;
+    if (!std::filesystem::exists(path, ec))
+        return nullptr;
 
-    auto* sprite = CCSprite::create(spritePath.c_str());
-
-    if (!sprite)
-        sprite = CCSprite::createWithSpriteFrameName(spritePath.c_str());
-
-    if (!sprite) {
-        auto path = Mod::get()->getResourcesDir() / "logos" / file;
-        sprite = CCSprite::create(path.string().c_str());
-    }
-
-    return sprite;
+    return CCSprite::create(geode::utils::string::pathToString(path).c_str());
 }
 
 void applySpriteToPlay(CCNode* playButton, CCSprite* logo) {

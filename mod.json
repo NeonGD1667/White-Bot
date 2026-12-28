@@ -400,6 +400,7 @@
             "resources/telegram.png"
         ],
         "files": [
+            "resources/logos/*.png",
             "resources/default_hold_click.mp3",
             "resources/default_release_click.mp3",
             "resources/default_hold_left.mp3",

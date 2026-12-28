@@ -92,14 +92,19 @@ bool MacroSwapperLayer::setup() {
     setTitle("Macro Swapper");
 
     auto* menu = CCMenu::create();
-    menu->setPosition({0.f, 0.f});
-    m_mainLayer->addChild(menu);
+    // Positions below are relative to the popup center
+    auto* root = CCNode::create();
+    root->setPosition({m_size.width / 2.f, m_size.height / 2.f});
+    m_mainLayer->addChild(root);
 
-    auto addLabel = [this](char const* text, cocos2d::CCPoint pos, float scale = 0.55f) {
+    menu->setPosition({0.f, 0.f});
+    root->addChild(menu);
+
+    auto addLabel = [root](char const* text, cocos2d::CCPoint pos, float scale = 0.55f) {
         auto* label = CCLabelBMFont::create(text, "bigFont.fnt");
         label->setScale(scale);
         label->setPosition(pos);
-        m_mainLayer->addChild(label);
+        root->addChild(label);
         return label;
     };
 
