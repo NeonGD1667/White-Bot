@@ -1,5 +1,6 @@
 
 #include "FeatureListLayer.hpp"
+#include "../includes.hpp"
 #include "../features/FeatureManager.hpp"
 
 #include <string>
@@ -8,6 +9,125 @@
 #include <Geode/binding/CCMenuItemToggler.hpp>
 
 void wbSyncFeatureToGlobal(std::string_view id, bool enabled);
+
+
+namespace {
+class AutoStraightFlySettingsLayer : public Popup {
+    TextInput* m_strength = nullptr;
+
+    bool setup() {
+        setTitle("Auto Straight Fly");
+        m_title->setScale(0.6f);
+
+        auto* label = CCLabelBMFont::create("Strength (0.1 - 3.0)", "bigFont.fnt");
+        label->setScale(0.38f);
+        label->setPosition({m_size.width / 2.f, 92.f});
+        m_mainLayer->addChild(label);
+
+        float value = Mod::get()->getSavedValue<float>("auto_straight_fly_strength", 1.f);
+        value = std::clamp(value, 0.1f, 3.0f);
+        m_strength = TextInput::create(90.f, "Strength", "chatFont.fnt");
+        if (!m_strength) return false;
+        m_strength->setPosition({m_size.width / 2.f, 62.f});
+        m_strength->setString(fmt::format("{:.2f}", value));
+        m_strength->setFilter("0123456789.");
+        m_strength->setMaxCharCount(5);
+        m_strength->setCallback([this](std::string const&) {
+            float parsed = geode::utils::numFromString<float>(m_strength->getString()).unwrapOr(1.f);
+            Mod::get()->setSavedValue("auto_straight_fly_strength", std::clamp(parsed, 0.1f, 3.0f));
+        });
+        m_mainLayer->addChild(m_strength);
+
+        auto* hint = CCLabelBMFont::create("Changes are saved automatically", "chatFont.fnt");
+        hint->setScale(0.34f);
+        hint->setOpacity(150);
+        hint->setPosition({m_size.width / 2.f, 34.f});
+        m_mainLayer->addChild(hint);
+        return true;
+    }
+
+public:
+    static AutoStraightFlySettingsLayer* create() {
+        auto* ret = new AutoStraightFlySettingsLayer();
+        if (ret && ret->init(230.f, 140.f) && ret->setup()) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
+
+class AutoWaveSpamSettingsLayer : public Popup {
+    TextInput* m_hold = nullptr;
+    TextInput* m_release = nullptr;
+
+    void saveHold() {
+        int value = geode::utils::numFromString<int>(m_hold->getString()).unwrapOr(1);
+        Mod::get()->setSavedValue("auto_wave_spam_hold", std::clamp(value, 1, 30));
+    }
+
+    void saveRelease() {
+        int value = geode::utils::numFromString<int>(m_release->getString()).unwrapOr(1);
+        Mod::get()->setSavedValue("auto_wave_spam_release", std::clamp(value, 1, 30));
+    }
+
+    bool setup() {
+        setTitle("Auto Wave Spam");
+        m_title->setScale(0.6f);
+
+        auto* holdLabel = CCLabelBMFont::create("Hold Frames", "bigFont.fnt");
+        holdLabel->setScale(0.38f);
+        holdLabel->setPosition({m_size.width / 2.f, 126.f});
+        m_mainLayer->addChild(holdLabel);
+
+        m_hold = TextInput::create(80.f, "Frames", "chatFont.fnt");
+        if (!m_hold) return false;
+        m_hold->setPosition({m_size.width / 2.f, 103.f});
+        m_hold->setString(std::to_string(std::clamp(
+            static_cast<int>(Mod::get()->getSavedValue<int64_t>("auto_wave_spam_hold", 1)), 1, 30
+        )));
+        m_hold->setFilter("0123456789");
+        m_hold->setMaxCharCount(2);
+        m_hold->setCallback([this](std::string const&) { saveHold(); });
+        m_mainLayer->addChild(m_hold);
+
+        auto* releaseLabel = CCLabelBMFont::create("Release Frames", "bigFont.fnt");
+        releaseLabel->setScale(0.38f);
+        releaseLabel->setPosition({m_size.width / 2.f, 72.f});
+        m_mainLayer->addChild(releaseLabel);
+
+        m_release = TextInput::create(80.f, "Frames", "chatFont.fnt");
+        if (!m_release) return false;
+        m_release->setPosition({m_size.width / 2.f, 49.f});
+        m_release->setString(std::to_string(std::clamp(
+            static_cast<int>(Mod::get()->getSavedValue<int64_t>("auto_wave_spam_release", 1)), 1, 30
+        )));
+        m_release->setFilter("0123456789");
+        m_release->setMaxCharCount(2);
+        m_release->setCallback([this](std::string const&) { saveRelease(); });
+        m_mainLayer->addChild(m_release);
+
+        auto* hint = CCLabelBMFont::create("Changes are saved automatically", "chatFont.fnt");
+        hint->setScale(0.32f);
+        hint->setOpacity(150);
+        hint->setPosition({m_size.width / 2.f, 25.f});
+        m_mainLayer->addChild(hint);
+        return true;
+    }
+
+public:
+    static AutoWaveSpamSettingsLayer* create() {
+        auto* ret = new AutoWaveSpamSettingsLayer();
+        if (ret && ret->init(230.f, 175.f) && ret->setup()) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
+} // namespace
 
 FeatureListLayer* FeatureListLayer::create() {
     auto* ret = new FeatureListLayer();
@@ -222,14 +342,44 @@ CCNode* FeatureListLayer::makeRow(Feature* feature) {
     btn->toggle(feature->isEnabled());
     btn->setPosition({250.f, 13.f});
 
-    auto* menu = CCMenu::createWithItem(btn);
-
+    auto* menu = CCMenu::create();
     if (menu) {
         menu->setPosition({0.f, 0.f});
+        menu->addChild(btn);
+
+        const auto id = feature->id();
+        if (id == "auto-straight-fly" || id == "auto-wave-spam") {
+            auto* settingsSprite = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
+            if (settingsSprite) {
+                auto* settingsBtn = CCMenuItemSpriteExtra::create(
+                    settingsSprite, this, menu_selector(FeatureListLayer::onConfigure)
+                );
+                if (settingsBtn) {
+                    settingsBtn->setTag(id == "auto-straight-fly" ? 1 : 2);
+                    settingsBtn->setScale(0.48f);
+                    settingsBtn->setPosition({210.f, 13.f});
+                    menu->addChild(settingsBtn);
+                }
+            }
+        }
+
         row->addChild(menu);
     }
 
     return row;
+}
+
+void FeatureListLayer::onConfigure(CCObject* sender) {
+    auto* node = typeinfo_cast<CCNode*>(sender);
+    if (!node) return;
+
+    if (node->getTag() == 1) {
+        if (auto* popup = AutoStraightFlySettingsLayer::create())
+            popup->show();
+    } else if (node->getTag() == 2) {
+        if (auto* popup = AutoWaveSpamSettingsLayer::create())
+            popup->show();
+    }
 }
 
 void FeatureListLayer::onToggle(CCObject*) {
