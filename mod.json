@@ -285,7 +285,7 @@
         "seasonal_logo": {
             "type": "bool",
             "name": "Seasonal Play Logo",
-            "description": "Replace the pause menu Play button with a seasonal White Bot logo. Cycle button appears next to Play.",
+            "description": "Replace the White Bot pause button with a seasonal White Bot logo. Cycle button appears next to Play.",
             "default": true
         },
         "menu-title": {

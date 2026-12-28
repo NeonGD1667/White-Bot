@@ -358,13 +358,9 @@ bool WbTabMenuLayer::initMenu() {
         m_mainLayer->addChild(rail, 0);
     }
 
-    if (auto* divider = CCScale9Sprite::create(
-        "square02b_001.png", {0, 0, 80, 80}
-    )) {
-        divider->setContentSize({2.f, m_size.height - 42.f});
-        divider->setPosition({145.f, m_size.height * 0.5f});
-        divider->setColor(ccc3(72, 82, 108));
-        divider->setOpacity(150);
+    // A 9-slice thinner than its corners draws as wide bands, so use a plain quad
+    if (auto* divider = CCLayerColor::create({72, 82, 108, 150}, 2.f, m_size.height - 42.f)) {
+        divider->setPosition({144.f, 21.f});
         m_mainLayer->addChild(divider, 0);
     }
 

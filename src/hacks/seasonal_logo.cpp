@@ -14,7 +14,7 @@ namespace {
 
 constexpr char const* kSaveIndex = "wb_logo_index";
 constexpr char const* kSaveEnabled = "wb_logo_enabled";
-constexpr char const* kPlayBtnId = "play-button";
+constexpr char const* kPlayBtnId = "homeless.white-bot/whitebot-pause-button";
 constexpr char const* kSeasonalLogoId = "wb-seasonal-logo";
 constexpr char const* kCycleButtonId = "wb-logo-cycle";
 
@@ -200,8 +200,11 @@ class $modify(WbSeasonalLogoPause, PauseLayer) {
         if (!entry)
             return;
 
-        applyLogo(this, entry->file);
-        ensureCycleButton();
+        // The White Bot button is added by another hook, so wait one frame
+        geode::queueInMainThread([self = Ref<PauseLayer>(this), file = entry->file] {
+            applyLogo(self.data(), file);
+            static_cast<WbSeasonalLogoPause*>(self.data())->ensureCycleButton();
+        });
     }
 
     void ensureCycleButton() {
@@ -226,7 +229,7 @@ class $modify(WbSeasonalLogoPause, PauseLayer) {
 
         auto pos = this->convertToNodeSpace(
             playButton->getParent()->convertToWorldSpace(playButton->getPosition()));
-        button->setPosition({pos.x, pos.y - 44.f});
+        button->setPosition({pos.x, pos.y - 28.f});
 
         menu->addChild(button);
         m_fields->cycleBtn = button;
