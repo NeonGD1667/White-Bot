@@ -84,38 +84,20 @@ inline std::optional<float> parseFloat(std::string_view s) {
     if (s.empty())
         return std::nullopt;
 
-    // Prefer from_chars when available for float; fall back carefully.
-#if defined(__cpp_lib_to_chars) || defined(_MSC_VER) || defined(__GNUC__)
-    float value = 0.f;
-    auto res = std::from_chars(s.data(), s.data() + s.size(), value);
-    if (res.ec != std::errc{} || res.ptr != s.data() + s.size()) {
-        // Some libstdc++ lack float from_chars — use strtof with full consumption check.
-        errno = 0;
-        char* end = nullptr;
-        std::string tmp(s);
-        float v = std::strtof(tmp.c_str(), &end);
-        if (end == tmp.c_str() || end != tmp.c_str() + tmp.size() || errno == ERANGE)
-            return std::nullopt;
-        if (!std::isfinite(v))
-            return std::nullopt;
-        return v;
-    }
-    if (!std::isfinite(value))
-        return std::nullopt;
-    return value;
-#else
+    // strtof is available across the supported Apple and Android deployment targets.
+    // Require full consumption and reject range errors / non-finite values.
     errno = 0;
     char* end = nullptr;
     std::string tmp(s);
-    float v = std::strtof(tmp.c_str(), &end);
+    float value = std::strtof(tmp.c_str(), &end);
+
     if (end == tmp.c_str() || end != tmp.c_str() + tmp.size() || errno == ERANGE)
         return std::nullopt;
-    if (!std::isfinite(v))
+    if (!std::isfinite(value))
         return std::nullopt;
-    return v;
-#endif
-}
 
+    return value;
+}
 inline std::optional<double> parseDouble(std::string_view s) {
     s = trimView(s);
     if (s.empty())
