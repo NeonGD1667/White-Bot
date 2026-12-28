@@ -29,7 +29,7 @@ class AutoStraightFlySettingsLayer : public Popup {
         m_strength = TextInput::create(90.f, "Strength", "chatFont.fnt");
         if (!m_strength) return false;
         m_strength->setPosition({m_size.width / 2.f, 62.f});
-        m_strength->setString(fmt::format("{:.2f}", value));
+        m_strength->setString(fmt::format("{:.2f}", value).c_str());
         m_strength->setFilter("0123456789.");
         m_strength->setMaxCharCount(5);
         m_strength->setCallback([this](std::string const&) {
@@ -86,7 +86,7 @@ class AutoWaveSpamSettingsLayer : public Popup {
         m_hold->setPosition({m_size.width / 2.f, 103.f});
         m_hold->setString(std::to_string(std::clamp(
             static_cast<int>(Mod::get()->getSavedValue<int64_t>("auto_wave_spam_hold", 1)), 1, 30
-        )));
+        )).c_str());
         m_hold->setFilter("0123456789");
         m_hold->setMaxCharCount(2);
         m_hold->setCallback([this](std::string const&) { saveHold(); });
@@ -102,7 +102,7 @@ class AutoWaveSpamSettingsLayer : public Popup {
         m_release->setPosition({m_size.width / 2.f, 49.f});
         m_release->setString(std::to_string(std::clamp(
             static_cast<int>(Mod::get()->getSavedValue<int64_t>("auto_wave_spam_release", 1)), 1, 30
-        )));
+        )).c_str());
         m_release->setFilter("0123456789");
         m_release->setMaxCharCount(2);
         m_release->setCallback([this](std::string const&) { saveRelease(); });
