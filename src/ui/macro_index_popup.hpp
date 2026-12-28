@@ -80,6 +80,7 @@ private:
   static constexpr float LIST_HEIGHT = 180.f;
   static constexpr float CELL_HEIGHT = 35.f;
   static constexpr size_t MAX_ROWS = 300;
+  static constexpr size_t kMaxIndexJsonBytes = 4u * 1024u * 1024u;
 
   CCMenu *menu = nullptr;
   TextInput *searchInput = nullptr;
