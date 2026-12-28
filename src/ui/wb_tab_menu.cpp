@@ -802,7 +802,7 @@ void WbTabMenuLayer::addToggleGrid(
         menu = inner;
 
         labelParent = scroll->m_contentLayer;
-        labelOrigin = {200.f, innerH};
+        labelOrigin = ccp(200.f, innerH);
         startY = -rowGap / 2;
         scroll->moveToTop();
     }
