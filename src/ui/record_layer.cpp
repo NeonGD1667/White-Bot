@@ -14,6 +14,7 @@
 #include "macro_editor.hpp"
 #include "macro_index_popup.hpp"
 #include "macro_timeline_layer.hpp"
+#include "macro_swapper.hpp"
 #include "mirror_settings_layer.hpp"
 #include "noclip_settings_layer.hpp"
 #include "pathfinder_settings_layer.hpp"
