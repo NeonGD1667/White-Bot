@@ -89,6 +89,8 @@ public:
     void onEditor(CCObject*);
     void onFeatures(CCObject*);
     void onOpenIndex(CCObject*);
+    void onReloadGlow(CCObject*);
+    void onQuickPreset(CCObject*);
     void onOpenRenderSettings(CCObject*);
     void onToggleRender(CCObject*);
     void onGeodeSettings(CCObject*);

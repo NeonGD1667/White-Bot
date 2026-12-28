@@ -54,6 +54,7 @@ public:
   float timeAfter = 0.f;
   unsigned width, height;
   unsigned fps;
+  unsigned blurSamples = 1;
   double lastFrame_t, extra_t;
   int pauseAttempts = 0;
 

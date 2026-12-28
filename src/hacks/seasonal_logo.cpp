@@ -3,7 +3,7 @@
 
 #include "../includes.hpp"
 
-#include <Geode/modify/MenuLayer.hpp>
+#include <Geode/modify/PauseLayer.hpp>
 
 #include <ctime>
 #include <string>
@@ -159,7 +159,7 @@ void applySpriteToPlay(CCNode* playButton, CCSprite* logo) {
     playButton->addChild(logo, 10);
 }
 
-void applyLogo(MenuLayer* layer, char const* file) {
+void applyLogo(CCNode* layer, char const* file) {
     if (!layer || !file)
         return;
 
@@ -180,44 +180,23 @@ void applyLogo(MenuLayer* layer, char const* file) {
 
 } // namespace
 
-class $modify(WbSeasonalLogoMenu, MenuLayer) {
+class $modify(WbSeasonalLogoPause, PauseLayer) {
     struct Fields {
         CCMenuItemSpriteExtra* cycleBtn = nullptr;
     };
 
-    bool init() {
-        if (!MenuLayer::init())
-            return false;
+    void customSetup() {
+        PauseLayer::customSetup();
 
-        bool logoEnabled =
-            Mod::get()->getSavedValue<bool>(kSaveEnabled, true);
+        bool enabled = Mod::get()->getSavedValue<bool>(kSaveEnabled, true);
+        if (Mod::get()->hasSetting("seasonal_logo"))
+            enabled = enabled && Mod::get()->getSettingValue<bool>("seasonal_logo");
+        if (!enabled)
+            return;
 
-        try {
-            if (Mod::get()->hasSetting("seasonal_logo")) {
-                logoEnabled =
-                    Mod::get()->getSettingValue<bool>("seasonal_logo")
-                    && logoEnabled;
-            }
-        } catch (...) {
-            // Keep the saved value if the setting cannot be read.
-        }
+        NodeIDs::provideFor(this);
 
-        if (!logoEnabled)
-            return true;
-
-        this->scheduleOnce(
-            schedule_selector(WbSeasonalLogoMenu::deferredApply),
-            0.f
-        );
-
-        return true;
-    }
-
-    void deferredApply(float) {
-        int index = Mod::get()->getSavedValue<int>(kSaveIndex, -1);
-
-        auto const* entry = pickByIndex(index);
-
+        auto const* entry = pickByIndex(Mod::get()->getSavedValue<int>(kSaveIndex, -1));
         if (!entry)
             return;
 
@@ -226,52 +205,30 @@ class $modify(WbSeasonalLogoMenu, MenuLayer) {
     }
 
     void ensureCycleButton() {
-        if (m_fields->cycleBtn)
-            return;
-
         auto* playButton = this->getChildByIDRecursive(kPlayBtnId);
-
-        if (!playButton)
+        if (!playButton || !playButton->getParent() || m_fields->cycleBtn)
             return;
 
-        // Avoid creating duplicate buttons.
-        if (this->getChildByIDRecursive(kCycleButtonId))
-            return;
-
-        auto* sprite =
-            CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-
+        auto* sprite = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
         if (!sprite)
             return;
-
         sprite->setScale(0.35f);
         sprite->setFlipX(true);
 
         auto* button = CCMenuItemSpriteExtra::create(
-            sprite,
-            this,
-            menu_selector(WbSeasonalLogoMenu::onCycleLogo)
-        );
-
-        if (!button)
-            return;
-
+            sprite, this, menu_selector(WbSeasonalLogoPause::onCycleLogo));
         button->setID(kCycleButtonId);
 
-        auto* parentMenu =
-            typeinfo_cast<CCMenu*>(playButton->getParent());
+        // Own menu, so the center button layout is left alone
+        auto* menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        this->addChild(menu, 10);
 
-        if (!parentMenu)
-            return;
+        auto pos = this->convertToNodeSpace(
+            playButton->getParent()->convertToWorldSpace(playButton->getPosition()));
+        button->setPosition({pos.x, pos.y - 44.f});
 
-        auto position = playButton->getPosition();
-
-        button->setPosition({
-            position.x + 55.f,
-            position.y - 40.f
-        });
-
-        parentMenu->addChild(button);
+        menu->addChild(button);
         m_fields->cycleBtn = button;
     }
 

@@ -285,7 +285,7 @@
         "seasonal_logo": {
             "type": "bool",
             "name": "Seasonal Play Logo",
-            "description": "Replace the main menu Play button with a seasonal White Bot logo. Cycle button appears next to Play.",
+            "description": "Replace the pause menu Play button with a seasonal White Bot logo. Cycle button appears next to Play.",
             "default": true
         },
         "menu-title": {
@@ -362,8 +362,17 @@
                 "CPU",
                 "NVIDIA (NVENC)",
                 "AMD (AMF)",
-                "Intel (QSV)"
+                "Intel (QSV)",
+                "Device (mobile/Mac)"
             ]
+        },
+        "render_motion_blur": {
+            "name": "Motion Blur Samples",
+            "description": "Frames blended into each video frame. 1 is off. Limited to TPS / FPS (4 at 240 TPS and 60 FPS).",
+            "type": "int",
+            "default": 1,
+            "min": 1,
+            "max": 8
         },
         "homeless_aggressive_presets": {
             "name": "homeless: Aggressive Presets (CPU)",

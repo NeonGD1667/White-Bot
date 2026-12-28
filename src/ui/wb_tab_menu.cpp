@@ -7,6 +7,7 @@
 #include "render_presets_layer.hpp"
 #include "FeatureListLayer.hpp"
 #include "macro_editor.hpp"
+#include "macro_index_popup.hpp"
 #include "macro_timeline_layer.hpp"
 #include "noclip_settings_layer.hpp"
 #include "trajectory_settings_layer.hpp"
@@ -1348,6 +1349,20 @@ void WbTabMenuLayer::buildRenderTab() {
         m_contentMenu->addChild(presets);
     }
 
+    // YouTube quick presets
+    char const* quickNames[] = {"1080p60", "1440p60", "4K60"};
+    for (int i = 0; i < 3; ++i) {
+        auto* quick = CCMenuItemSpriteExtra::create(
+            ButtonSprite::create(quickNames[i], "bigFont.fnt", "GJ_button_05.png", 0.4f),
+            this,
+            menu_selector(WbTabMenuLayer::onQuickPreset)
+        );
+        quick->setTag(i);
+        quick->setScale(0.75f);
+        quick->setPosition({-90.f + i * 80.f, 28.f});
+        m_contentMenu->addChild(quick);
+    }
+
     auto* mod = Mod::get();
 
     try {
@@ -1466,13 +1481,13 @@ void WbTabMenuLayer::buildIndexTab() {
 
     auto* open = CCMenuItemSpriteExtra::create(
         ButtonSprite::create(
-            "Load / Browse",
+            "Macro Index",
             "bigFont.fnt",
             "GJ_button_01.png",
             0.5f
         ),
         this,
-        menu_selector(WbTabMenuLayer::onLoad)
+        menu_selector(WbTabMenuLayer::onOpenIndex)
     );
 
     if (open) {
@@ -1497,7 +1512,7 @@ void WbTabMenuLayer::buildIndexTab() {
     }
 
     auto* note = CCLabelBMFont::create(
-        "Opens local macro folder browser.\nIndex URL is in Geode settings.",
+        "Browse the online macro index.\nIndex URL is in Geode settings.",
         "chatFont.fnt"
     );
 
@@ -1574,7 +1589,7 @@ void WbTabMenuLayer::buildAnimationTab() {
             0.45f
         ),
         this,
-        menu_selector(WbTabMenuLayer::onGeodeSettings)
+        menu_selector(WbTabMenuLayer::onReloadGlow)
     );
 
     if (reload) {
@@ -1711,7 +1726,30 @@ void WbTabMenuLayer::onFeatures(CCObject*) {
 }
 
 void WbTabMenuLayer::onOpenIndex(CCObject*) {
-    onLoad(nullptr);
+    MacroIndexPopup::open();
+}
+
+void WbTabMenuLayer::onQuickPreset(CCObject* sender) {
+    struct Preset { char const* width; char const* height; char const* bitrate; };
+    constexpr Preset presets[] = {
+        {"1920", "1080", "12"}, {"2560", "1440", "24"}, {"3840", "2160", "50"}
+    };
+    auto const& p = presets[static_cast<CCNode*>(sender)->getTag()];
+
+    auto* mod = Mod::get();
+    mod->setSavedValue<std::string>("render_width2", p.width);
+    mod->setSavedValue<std::string>("render_height", p.height);
+    mod->setSavedValue<std::string>("render_bitrate", p.bitrate);
+    mod->setSavedValue<std::string>("render_fps", "60");
+
+    Notification::create(
+        fmt::format("Render: {}x{} 60fps {}M", p.width, p.height, p.bitrate),
+        NotificationIcon::Success
+    )->show();
+}
+
+void WbTabMenuLayer::onReloadGlow(CCObject*) {
+    spawnGlowSlides();
 }
 
 void WbTabMenuLayer::onOpenRenderSettings(CCObject*) {

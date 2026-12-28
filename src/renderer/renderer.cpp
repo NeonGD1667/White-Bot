@@ -329,7 +329,22 @@ void Renderer::start() {
   usingMultithreading = mod->getSettingValue<bool>("homeless_multithreading");
 
   std::string hwAccel = mod->getSettingValue<std::string>("homeless_hw_accel");
-  if (hwAccel == "NVIDIA (NVENC)") {
+  // Each platform only has its own hardware encoder
+  bool deviceHw = false;
+#ifdef GEODE_IS_WINDOWS
+  if (hwAccel == "Device (mobile/Mac)") hwAccel = "CPU";
+#else
+  deviceHw = hwAccel == "Device (mobile/Mac)";
+  hwAccel = "CPU";
+#endif
+
+  if (deviceHw) {
+#ifdef GEODE_IS_ANDROID
+    codec = "h264_mediacodec";
+#else
+    codec = "h264_videotoolbox";
+#endif
+  } else if (hwAccel == "NVIDIA (NVENC)") {
     codec = "h264_nvenc";
   } else if (hwAccel == "AMD (AMF)") {
     codec = "h264_amf";
@@ -362,11 +377,14 @@ void Renderer::start() {
     usingManualVFlip = true; // flip once while mapping PBO — skip FFmpeg vflip filter
     framePool.clear();
     frameBytes = 0;
+#ifdef GEODE_IS_WINDOWS
     if (hwAccel == "CPU") {
       hwAccel = "NVIDIA (NVENC)";
       codec = "h264_nvenc";
       log::info("Zero-copy: auto-selected NVENC + triple-PBO capture");
-    } else {
+    } else
+#endif
+    {
       log::info("Zero-copy: PBO={} HW={} codec={}",
                 renderer.usingPBOs, hwAccel, codec);
     }
@@ -465,6 +483,9 @@ void Renderer::start() {
   settings.m_fps = fps;
   settings.m_outputFile = path;
   settings.m_colorspaceFilters = videoArgs;
+  // Hardware encoders take NV12, which the colorspace filter rejects
+  if (deviceHw)
+    settings.m_colorspaceFilters = "";
 
   // homeless: API-specific settings
   if (usingManualVFlip) {
@@ -496,6 +517,11 @@ void Renderer::start() {
                          "Ok")
         ->show();
   }
+
+  // Samples blended into one output frame, limited by how often the game ticks
+  int const maxSamples = std::max(1, static_cast<int>(Global::getTPS() / fps));
+  blurSamples = std::clamp(
+      static_cast<int>(mod->getSettingValue<int64_t>("render_motion_blur")), 1, maxSamples);
 
   std::thread([&, path, songFile, songOffset, fadeIn, fadeOut, extension,
                renderHDR, bitrateApi
@@ -560,6 +586,14 @@ void Renderer::start() {
           }
         }
       }
+      // Fall back to x264 if the device encoder cannot be opened
+      if (res.isErr() && (initSettings.m_codec == "h264_mediacodec" ||
+                          initSettings.m_codec == "h264_videotoolbox")) {
+        log::warn("Hardware encoder failed: {}", res.unwrapErr());
+        ffmpeg.stop();
+        initSettings.m_codec = "libx264";
+        res = ffmpeg.init(initSettings);
+      }
       if (res.isErr()) {
         std::string err = res.unwrapErr();
         Loader::get()->queueInMainThread([err] {
@@ -593,6 +627,9 @@ void Renderer::start() {
 #endif
     }
 
+    std::vector<uint16_t> blurSum;
+    unsigned blurCount = 0;
+
     // homeless: Multithreaded frame pulling
     while (recording || pause || recordingAudio || frameHasData ||
            (!frameQueue.empty() && usingMultithreading)) {
@@ -613,13 +650,32 @@ void Renderer::start() {
       }
       lock.unlock();
 
+      if (popped && blurSamples > 1) {
+        blurSum.resize(frame.size(), 0);
+        for (size_t i = 0; i < frame.size(); ++i)
+          blurSum[i] += frame[i];
+
+        if (++blurCount < blurSamples) {
+          if (usingZeroCopy || usingMultithreading)
+            releaseFrameBuffer(std::move(frame));
+          continue;
+        }
+
+        for (size_t i = 0; i < frame.size(); ++i)
+          frame[i] = static_cast<uint8_t>(blurSum[i] / blurCount);
+        std::fill(blurSum.begin(), blurSum.end(), 0);
+        blurCount = 0;
+      }
+
       if (popped) {
         if (usingApi) {
 #ifdef WB_FFMPEG_EMBEDDED
           auto res = ffmpeg.writeFrame(frame);
           if (res.isErr()) {
-            Loader::get()->queueInMainThread([] {
-              FLAlertLayer::create("Error", "FFmpeg API failed: ", "Ok")
+            std::string err = res.unwrapErr();
+            Loader::get()->queueInMainThread([err] {
+              FLAlertLayer::create(
+                  "Error", fmt::format("FFmpeg API failed:\n{}", err).c_str(), "Ok")
                   ->show();
             });
 
@@ -1225,8 +1281,9 @@ void Renderer::handleRecording(PlayLayer *pl, int frame) {
     }
 
     float time = pl->m_gameState.m_levelTime + extra_t - lastFrame_t;
-    if (time >= dt) {
-      extra_t = time - dt;
+    float const step = dt / static_cast<float>(blurSamples);
+    if (time >= step - 0.0001f) {
+      extra_t = time - step;
       lastFrame_t = pl->m_gameState.m_levelTime;
 
       int correctMusicTime =

@@ -152,11 +152,16 @@ geode::Result<> Recorder::Impl::init(const RenderSettings& settings) {
         av_opt_set(m_codecContext->priv_data, "rc", "vbr", 0);
     }
 
-    if (ret = avcodec_open2(m_codecContext, m_codec, nullptr); ret < 0)
-        return geode::Err("Could not open codec: " + utils::getErrorString(ret));
-
+    // Must be set before opening, or hardware encoders omit the MP4 header data
     if (m_formatContext->oformat->flags & AVFMT_GLOBALHEADER)
         m_codecContext->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+
+    // No JavaVM is registered with FFmpeg, so use the NDK MediaCodec API
+    if (settings.m_codec == "h264_mediacodec" && m_codecContext->priv_data)
+        av_opt_set(m_codecContext->priv_data, "ndk_codec", "1", 0);
+
+    if (ret = avcodec_open2(m_codecContext, m_codec, nullptr); ret < 0)
+        return geode::Err("Could not open codec: " + utils::getErrorString(ret));
 
     if (ret = avcodec_parameters_from_context(m_videoStream->codecpar, m_codecContext); ret < 0)
         return geode::Err("Could not copy codec parameters: " + utils::getErrorString(ret));

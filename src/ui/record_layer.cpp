@@ -426,7 +426,7 @@ RecordLayer *RecordLayer::openMenu(bool instant) {
   if (!g.mod->getSavedValue<bool>("classic_menu", false)) {
     auto* neo = WbTabMenuLayer::create();
     if (neo) {
-      neo->m_noElasticity = instant || g.speedhackEnabled;
+      neo->m_noElasticity = true; // keeps the fit-to-screen scale
       neo->show();
       g.layer = static_cast<geode::Popup*>(neo);
       return nullptr;
@@ -1514,23 +1514,6 @@ bool RecordLayer::setup() {
   menu->addChild(btn);
 
   btnSprite =
-      ButtonSprite::create("Slots");
-
-  btnSprite->setScale(0.54f);
-
-  btn =
-      CCMenuItemSpriteExtra::create(
-          btnSprite,
-          this,
-          menu_selector(
-              RecordLayer::openMacroSwapper));
-
-  btn->setPosition(
-      ccp(3, 34));
-
-  menu->addChild(btn);
-
-  btnSprite =
       ButtonSprite::create("Edit");
 
   btnSprite->setScale(0.54f);
@@ -2030,6 +2013,29 @@ if (macroIndexSpr) {
         macroIndexBtn);
   }
 
+  auto const corner =
+      CCDirector::sharedDirector()->getWinSize() / 2 - m_size / 2;
+
+  // Macro Swapper, above Macro Index
+  if (auto* swapSpr = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png")) {
+    swapSpr->setScale(30.f / swapSpr->getContentSize().width);
+    auto* swapBtn = CCMenuItemSpriteExtra::create(
+        swapSpr, this, menu_selector(RecordLayer::openMacroSwapper));
+    swapBtn->setPosition(corner + ccp(-16, 82));
+    m_buttonMenu->addChild(swapBtn);
+  }
+
+  // Switch back to the new UI
+  auto* uiToggle = CCMenuItemToggler::createWithStandardSprites(
+      this, menu_selector(RecordLayer::onNewUI), 0.6f);
+  uiToggle->setPosition(corner + ccp(-16, 122));
+  m_buttonMenu->addChild(uiToggle);
+
+  auto* uiLabel = CCLabelBMFont::create("New UI", "bigFont.fnt");
+  uiLabel->setScale(0.25f);
+  uiLabel->setPosition(corner + ccp(-16, 107));
+  m_buttonMenu->addChild(uiLabel);
+
   if (!Mod::get()->setSavedValue<bool>(
           "dickord", true))
     dickordSpr->runAction(
@@ -2049,6 +2055,16 @@ if (macroIndexSpr) {
             nullptr));
 
   return true;
+}
+
+void RecordLayer::onNewUI(CCObject*) {
+  Mod::get()->setSavedValue("classic_menu", false);
+
+  // Switch next frame: the toggle belongs to this popup
+  geode::queueInMainThread([self = Ref(this)] {
+    self->onClose(nullptr);
+    RecordLayer::openMenu(true);
+  });
 }
 
 void RecordLayer::setToggleMember(
