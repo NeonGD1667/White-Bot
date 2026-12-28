@@ -22,5 +22,6 @@ private:
     void rebuild();
     CCNode* makeRow(Feature* feature);
     void onToggle(CCObject* sender);
+    void onConfigure(CCObject* sender);
     void onCloseBtn(CCObject*);
 };
