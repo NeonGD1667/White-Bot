@@ -114,11 +114,10 @@ CCSprite* loadLogoSprite(char const* file) {
     // Geode flattens "files" resources into the mod resources folder.
     // Check first: CCSprite::create returns a placeholder for missing files.
     auto path = Mod::get()->getResourcesDir() / file;
-    std::error_code ec;
-    if (!std::filesystem::exists(path, ec))
+    if (!asp::fs::exists(path))
         return nullptr;
 
-    return CCSprite::create(geode::utils::string::pathToString(path).c_str());
+    return CCSprite::create(path.string().c_str());
 }
 
 void applySpriteToPlay(CCNode* playButton, CCSprite* logo) {
