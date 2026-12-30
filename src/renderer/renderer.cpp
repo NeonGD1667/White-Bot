@@ -1,6 +1,8 @@
 #include <cstring>
 #include "utils/safe_parse.hpp"
 #include "../includes.hpp"
+#include "surface_encoder.hpp"
+#include "../ui/gpu_check.hpp"
 #include "../ui/game_ui.hpp"
 #include "../utils/subprocess.hpp"
 
@@ -369,6 +371,10 @@ void Renderer::start() {
       mod->getSettingValue<bool>("homeless_aggressive_presets");
   usingManualVFlip = mod->getSettingValue<bool>("homeless_vflip_manual");
   usingZeroCopy = mod->getSettingValue<bool>("homeless_zero_copy");
+  if (usingZeroCopy && !wb::zeroCopySupported()) {
+    usingZeroCopy = false; // the setting is kept for PCs that have NVENC
+    log::info("Zero-copy disabled: this GPU has no NVENC");
+  }
 
   // Zero-copy path: require PBO capture + prefer GPU encode, skip CPU vflip filter when possible
   if (usingZeroCopy) {
@@ -523,6 +529,23 @@ void Renderer::start() {
   blurSamples = std::clamp(
       static_cast<int>(mod->getSettingValue<int64_t>("render_motion_blur")), 1, maxSamples);
 
+#ifdef WB_ZERO_COPY
+  g_surfaceMode = false;
+  if (usingZeroCopy) {
+    float mbps = geode::utils::numFromString<float>(
+        mod->getSavedValue<std::string>("render_bitrate")).unwrapOr(12.f);
+    g_surfaceMode = g_surfaceEncoder.start(
+        width, height, fps, static_cast<int>(mbps * 1000000.f), path);
+    if (g_surfaceMode) {
+      blurSamples = 1;
+      usingMultithreading = true; // lets the waiting thread sleep
+      log::info("Zero-copy: frames go straight to the hardware encoder");
+    } else {
+      log::warn("Zero-copy surface unavailable, using the normal encoder");
+    }
+  }
+#endif
+
   std::thread([&, path, songFile, songOffset, fadeIn, fadeOut, extension,
                renderHDR, bitrateApi
 #ifdef WB_FFMPEG_EMBEDDED
@@ -566,7 +589,13 @@ void Renderer::start() {
     if (fadeInVideo)
       fadeArgs = fmt::format(",fade=t=in:st=0:d={}", fadeInTime);
 
-    if (usingApi) {
+    bool surfaceMode = false;
+#ifdef WB_ZERO_COPY
+    surfaceMode = g_surfaceMode;
+#endif
+    if (surfaceMode) {
+      // Frames are encoded on the main thread
+    } else if (usingApi) {
 #ifdef WB_FFMPEG_EMBEDDED
       auto initSettings = settings;
       auto res = ffmpeg.init(initSettings);
@@ -586,12 +615,21 @@ void Renderer::start() {
           }
         }
       }
-      // Fall back to x264 if the device encoder cannot be opened
-      if (res.isErr() && (initSettings.m_codec == "h264_mediacodec" ||
-                          initSettings.m_codec == "h264_videotoolbox")) {
-        log::warn("Hardware encoder failed: {}", res.unwrapErr());
+      // Fall back to x264 if a hardware encoder cannot be opened
+      auto const& hw = initSettings.m_codec;
+      if (res.isErr() && (hw.ends_with("_nvenc") || hw.ends_with("_amf") ||
+                          hw.ends_with("_qsv") || hw.ends_with("_mediacodec") ||
+                          hw.ends_with("_videotoolbox"))) {
+        log::warn("{} failed, using libx264: {}", hw, res.unwrapErr());
         initSettings.m_codec = "libx264";
         res = ffmpeg.init(initSettings);
+        if (res.isOk()) {
+          Loader::get()->queueInMainThread([] {
+            Notification::create("GPU encoder unavailable, rendering on CPU",
+                                 NotificationIcon::Warning)
+                ->show();
+          });
+        }
       }
       if (res.isErr()) {
         std::string err = res.unwrapErr();
@@ -699,7 +737,18 @@ void Renderer::start() {
       }
     }
 
-    if (usingApi) {
+    if (surfaceMode) {
+#ifdef WB_ZERO_COPY
+      // EGL belongs to the main thread: finish there and wait for the file
+      std::atomic<bool> done = false;
+      Loader::get()->queueInMainThread([&done] {
+        g_surfaceEncoder.finish();
+        done = true;
+      });
+      while (!done)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+#endif
+    } else if (usingApi) {
 #ifdef WB_FFMPEG_EMBEDDED
       ffmpeg.stop();
 #endif
@@ -1231,6 +1280,16 @@ void Renderer::releaseFrameBuffer(std::vector<uint8_t>&& buf) {
 
 void Renderer::captureFrame() {
   bool const flip = usingManualVFlip;
+
+#ifdef WB_ZERO_COPY
+  if (g_surfaceMode) {
+    g_surfaceEncoder.frame([] {
+      if (auto* pl = PlayLayer::get())
+        pl->visit();
+    });
+    return;
+  }
+#endif
 
   if (usingMultithreading) {
     // Bound queue depth; tighter when zero-copy to keep latency low
