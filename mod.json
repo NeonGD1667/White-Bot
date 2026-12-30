@@ -396,7 +396,7 @@
             ]
         },
         "homeless_zero_copy": {
-            "name": "homeless: Zero-Copy Attempt",
+            "name": "Zero-Copy (experimental; Windows needs NVIDIA)",
             "description": "Prefer GPU encoder path with minimal CPU copies when HW accel is selected. Full CUDA surface import needs matching FFmpeg build.",
             "type": "bool",
             "default": false

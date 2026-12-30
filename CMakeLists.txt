@@ -340,6 +340,7 @@ if (ANDROID OR WB_IS_IOS OR WB_IS_MACOS OR WIN32)
             z
             android
             mediandk
+            EGL
             log
         )
 
@@ -394,6 +395,12 @@ if (ANDROID OR WB_IS_IOS OR WB_IS_MACOS OR WIN32)
             "-framework AudioToolbox"
             "-framework Security"
         )
+        # CoreVideo texture caches need GL (zero-copy)
+        if (WB_IS_IOS)
+            target_link_libraries(${PROJECT_NAME} "-framework OpenGLES")
+        else()
+            target_link_libraries(${PROJECT_NAME} "-framework OpenGL")
+        endif()
 
     endif()
 
