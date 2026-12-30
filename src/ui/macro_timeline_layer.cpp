@@ -44,6 +44,10 @@ void MacroTimelineLayer::open() {
 
   auto *layer = create();
   layer->m_noElasticity = true;
+  // 580x320 does not fit 16:9 screens: scale down
+  auto const win = CCDirector::sharedDirector()->getWinSize();
+  layer->m_mainLayer->setScale(
+      std::min({1.f, (win.width - 16.f) / 580.f, (win.height - 12.f) / 320.f}));
   layer->show();
 }
 

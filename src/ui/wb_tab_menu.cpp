@@ -7,6 +7,7 @@
 #include "render_presets_layer.hpp"
 #include "FeatureListLayer.hpp"
 #include "macro_editor.hpp"
+#include "gpu_check.hpp"
 #include <Geode/ui/ScrollLayer.hpp>
 #include "macro_index_popup.hpp"
 #include "macro_timeline_layer.hpp"
@@ -792,6 +793,7 @@ void WbTabMenuLayer::addToggleGrid(
         float const innerH = std::max(viewH, ((rows.size() + 1) / 2) * rowGap);
 
         auto* scroll = ScrollLayer::create({viewW, viewH});
+        scroll->setAnchorPoint({0.f, 0.f});
         scroll->setPosition({m_size.width / 2 - 200.f, m_size.height / 2 - 118.f});
         scroll->m_contentLayer->setContentSize({viewW, innerH});
         m_content->addChild(scroll);
@@ -1346,9 +1348,16 @@ void WbTabMenuLayer::buildRenderTab() {
     );
 
     if (presets) {
-        presets->setPosition({-10.f, 55.f});
+        presets->setPosition({-130.f, 55.f});
         m_contentMenu->addChild(presets);
     }
+
+    auto* check = CCMenuItemExt::createSpriteExtra(
+        ButtonSprite::create("Check GPU / FFmpeg", "bigFont.fnt", "GJ_button_05.png", 0.5f),
+        [](auto) { wb::showGpuCheck(); });
+    check->setScale(0.7f);
+    check->setPosition({-10.f, -95.f});
+    m_contentMenu->addChild(check);
 
     // YouTube quick presets
     char const* quickNames[] = {"1080p60", "1440p60", "4K60"};
@@ -1360,7 +1369,7 @@ void WbTabMenuLayer::buildRenderTab() {
         );
         quick->setTag(i);
         quick->setScale(0.75f);
-        quick->setPosition({-90.f + i * 80.f, 28.f});
+        quick->setPosition({-50.f + i * 75.f, 55.f});
         m_contentMenu->addChild(quick);
     }
 
@@ -1393,6 +1402,11 @@ void WbTabMenuLayer::buildRenderTab() {
         {"MT Queue (UI)", "ui_mt_render"},
     };
 
+    // No NVENC: hide the Zero-Copy switch
+    if (!wb::zeroCopySupported()) {
+        rows.erase(rows.begin() + 4);
+    }
+
     addToggleGrid(
         m_contentMenu,
         rows,
@@ -1402,13 +1416,15 @@ void WbTabMenuLayer::buildRenderTab() {
     );
 
     auto* note = CCLabelBMFont::create(
-        "Zero-Copy/PBO also in Geode settings (homeless_*)",
+        wb::zeroCopySupported()
+            ? "Zero-Copy/PBO also in Geode settings (homeless_*)"
+            : "Zero-Copy is off: this GPU has no NVENC",
         "chatFont.fnt"
     );
 
     if (note) {
         note->setScale(0.32f);
-        note->setPosition(m_size / 2 + ccp(-10.f, -110.f));
+        note->setPosition(m_size / 2 + ccp(-10.f, -122.f));
         m_content->addChild(note);
     }
 }
