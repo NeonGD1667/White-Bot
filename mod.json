@@ -307,17 +307,17 @@
         },
         "menu_glow_enabled": {
             "name": "Animated glow background",
-            "description": "Shows the moving glow balls behind the menu.",
+            "description": "Morphing shapes behind the menu, fading between the two glow colors.",
             "type": "bool",
             "default": true
         },
         "menu_glow_color_blue": {
-            "name": "Glow blue color",
+            "name": "Background color 1",
             "type": "color",
             "default": "#001E96"
         },
         "menu_glow_color_violet": {
-            "name": "Glow violet color",
+            "name": "Background color 2",
             "type": "color",
             "default": "#50009B"
         },
