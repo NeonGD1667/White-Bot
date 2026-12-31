@@ -331,6 +331,19 @@ class $modify(BGLHook, GJBaseGameLayer) {
 
         if (g.state != state::none || rendering) {
 
+            // Macros store whole frames, so inputs between steps cannot be replayed
+            static bool warned = false;
+            if (m_clickBetweenSteps) {
+                m_clickBetweenSteps = false;
+                Notification::create("Click Between Steps turned off for the bot",
+                    NotificationIcon::Warning)->show();
+            }
+            if (!warned && Loader::get()->isModLoaded("syzzi.click_between_frames")) {
+                warned = true;
+                Notification::create("Disable Click Between Frames: macros will desync",
+                    NotificationIcon::Warning)->show();
+            }
+
             if (!g.firstAttempt) {
                 g.renderer.dontRender = false;
                 g.renderer.dontRecordAudio = false;
