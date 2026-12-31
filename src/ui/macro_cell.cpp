@@ -167,8 +167,8 @@ void MacroCell::handleLoad() {
         else if (p2)
             players[0] = false;
 
-        if (mergeLayer) {
-            typeinfo_cast<MacroEditLayer*>(mergeLayer)->mergeMacro(
+        if (auto* editor = typeinfo_cast<MacroEditLayer*>(mergeLayer)) {
+            editor->mergeMacro(
                 newMacro.inputs,
                 players,
                 static_cast<LoadMacroLayer*>(loadLayer)

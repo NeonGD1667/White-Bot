@@ -1,5 +1,6 @@
 #include "utils/safe_parse.hpp"
 #include "record_layer.hpp"
+#include "wb_fx.hpp"
 #include "wb_tab_menu.hpp"
 #include <Geode/ui/GeodeUI.hpp>
 #include "../blur.hpp"
@@ -1125,6 +1126,14 @@ bool RecordLayer::setup() {
   m_bgSprite->setPosition(
       m_bgSprite->getPosition() + offset);
 
+  // Morphing background: above the popup sprite, below everything added later
+  if (Mod::get()->getSettingValue<bool>("menu_glow_enabled")) {
+    if (auto* bg = wb::fx::background(m_bgSprite->getContentSize(), 0.35f)) {
+      bg->setPosition(m_bgSprite->getPosition());
+      m_mainLayer->addChild(bg, m_bgSprite->getZOrder());
+    }
+  }
+
   m_closeBtn->setPosition(
       m_closeBtn->getPosition() +
       ccp(-6.75, 6.75));
@@ -1195,7 +1204,7 @@ bool RecordLayer::setup() {
 
   CCLabelBMFont *versionLabel =
       CCLabelBMFont::create(
-          ("White Bot " + WhiteBotVersion).c_str(),
+          fmt::format("White Bot {}-Neon", Mod::get()->getVersion().toVString()).c_str(),
           "chatFont.fnt");
 
   versionLabel->setOpacity(63);

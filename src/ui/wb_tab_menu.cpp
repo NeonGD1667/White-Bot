@@ -8,6 +8,7 @@
 #include "FeatureListLayer.hpp"
 #include "macro_editor.hpp"
 #include "gpu_check.hpp"
+#include "wb_fx.hpp"
 #include "render_queue.hpp"
 #include <Geode/ui/ScrollLayer.hpp>
 #include "macro_index_popup.hpp"
@@ -390,6 +391,14 @@ bool WbTabMenuLayer::initMenu() {
         m_mainLayer->addChild(status, 2);
     }
 
+    if (auto* mark = CCLabelBMFont::create(fmt::format("White Bot {}-Neon", Mod::get()->getVersion().toVString()).c_str(), "chatFont.fnt")) {
+        mark->setAnchorPoint({0.f, 0.5f});
+        mark->setScale(0.45f);
+        mark->setColor(ccc3(90, 100, 125));
+        mark->setPosition({14.f, 16.f});
+        m_mainLayer->addChild(mark, 2);
+    }
+
     // Glow layer
     m_glowLayer = CCNode::create();
 
@@ -526,6 +535,8 @@ void WbTabMenuLayer::spawnGlowSlides() {
     m_slideA = nullptr;
     m_slideB = nullptr;
 
+    m_mainLayer->removeChildByID("wb-morph-background");
+
     bool enabled = true;
 
     try {
@@ -550,96 +561,10 @@ void WbTabMenuLayer::spawnGlowSlides() {
         return;
     }
 
-    if (Mod::get()->getSavedValue<bool>("menu_rgb_ui", false)) {
-        Mod::get()->setSavedValue("menu_rgb_ui", false);
-
-        if (auto* kids = this->getChildren()) {
-            for (int i = kids->count() - 1; i >= 0; --i) {
-                if (auto* fx = typeinfo_cast<RGBEffect*>(
-                    kids->objectAtIndex(i)
-                )) {
-                    fx->removeFromParentAndCleanup(true);
-                }
-            }
-        }
-    }
-
-    auto blue = settingColor(
-        "menu_glow_color_blue",
-        ccc3(0, 30, 150)
-    );
-
-    auto violet = settingColor(
-        "menu_glow_color_violet",
-        ccc3(80, 0, 155)
-    );
-
-    int opacity = 200;
-
-    try {
-        opacity = static_cast<int>(
-            Mod::get()->getSettingValue<int64_t>(
-                "menu_glow_opacity"
-            )
-        );
-    } catch (...) {
-        opacity = static_cast<int>(
-            Mod::get()->getSavedValue<int64_t>(
-                "menu_glow_opacity",
-                255
-            )
-        );
-    }
-
-    opacity = std::clamp(opacity, 0, 255);
-
-    CCRect bounds{
-        18.f,
-        18.f,
-        m_size.width - 120.f,
-        m_size.height - 36.f
-    };
-
-    m_slideA = WbGlowSlide::create(
-        blue,
-        CCSize{110.f, 78.f},
-        48.f,
-        2.8f
-    );
-
-    m_slideB = WbGlowSlide::create(
-        violet,
-        CCSize{140.f, 96.f},
-        36.f,
-        3.6f
-    );
-
-    if (m_slideA) {
-        m_slideA->setBounds(bounds);
-        m_slideA->setPeakOpacity(
-            static_cast<GLubyte>(opacity)
-        );
-
-        m_slideA->setPosition({
-            bounds.origin.x + 70.f,
-            bounds.origin.y + 90.f
-        });
-
-        m_glowLayer->addChild(m_slideA);
-    }
-
-    if (m_slideB) {
-        m_slideB->setBounds(bounds);
-        m_slideB->setPeakOpacity(
-            static_cast<GLubyte>(opacity)
-        );
-
-        m_slideB->setPosition({
-            bounds.origin.x + 200.f,
-            bounds.origin.y + 150.f
-        });
-
-        m_glowLayer->addChild(m_slideB);
+    // Above the white panel (z 0), below the tab content
+    if (auto* bg = wb::fx::background(m_size, 0.22f)) {
+        bg->setPosition(m_size / 2);
+        m_mainLayer->addChild(bg, 0);
     }
 }
 
@@ -1779,7 +1704,7 @@ void WbTabMenuLayer::onSave(CCObject*) {
 }
 
 void WbTabMenuLayer::onLoad(CCObject*) {
-    LoadMacroLayer::open(this, this, false);
+    LoadMacroLayer::open(this, nullptr, false); // 2nd arg = merge target
 }
 
 void WbTabMenuLayer::onEditor(CCObject*) {
