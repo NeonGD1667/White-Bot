@@ -125,6 +125,15 @@ std::optional<VersionInfo> parseReleaseTag(std::string tag) {
         if (auto v = VersionInfo::parse("v" + core))
             return v.unwrap();
     }
+
+    // Suffix glued to the number (v3.0.1pre_release): keep only x.y.z
+    auto begin = tag.find_first_of("0123456789");
+    if (begin != std::string::npos) {
+        auto end = tag.find_first_not_of("0123456789.", begin);
+        std::string core = tag.substr(begin, end == std::string::npos ? end : end - begin);
+        if (auto v = VersionInfo::parse(core))
+            return v.unwrap();
+    }
     return std::nullopt;
 }
 
