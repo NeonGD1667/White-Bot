@@ -1,6 +1,10 @@
 #pragma once
 // Zero-copy on macOS / iOS: the level is drawn into a VideoToolbox CVPixelBuffer.
 // Every method must be called on the GL (main) thread.
+// Apple's Carbon headers declare their own CommentType, which clashes with GD's enum
+#pragma push_macro("CommentType")
+#undef CommentType
+#define CommentType WbAppleCommentType
 #include <CoreVideo/CoreVideo.h>
 #ifdef GEODE_IS_IOS
 #include <CoreVideo/CVOpenGLESTextureCache.h>
@@ -10,6 +14,7 @@
 #include <CoreVideo/CVOpenGLTextureCache.h>
 #include <OpenGL/OpenGL.h>
 #endif
+#pragma pop_macro("CommentType")
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -92,11 +97,12 @@ private:
             // GL is bottom-up, video is top-down: draw mirrored vertically
             kmGLMatrixMode(KM_GL_PROJECTION);
             kmGLPushMatrix();
-            kmMat4 projection, flip, result;
+            kmMat4 projection;
             kmGLGetMatrix(KM_GL_PROJECTION, &projection);
-            kmMat4Scaling(&flip, 1.f, -1.f, 1.f);
-            kmMat4Multiply(&result, &flip, &projection);
-            kmGLLoadMatrix(&result);
+            for (int k : {1, 5, 9, 13}) // the Y row (column-major)
+                projection.mat[k] = -projection.mat[k];
+            kmGLLoadIdentity();
+            kmGLMultMatrix(&projection);
             kmGLMatrixMode(KM_GL_MODELVIEW);
             draw();
             kmGLMatrixMode(KM_GL_PROJECTION);

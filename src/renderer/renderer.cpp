@@ -546,6 +546,7 @@ void Renderer::start() {
   }
 #endif
 
+  busy = true;
   std::thread([&, path, songFile, songOffset, fadeIn, fadeOut, extension,
                renderHDR, bitrateApi
 #ifdef WB_FFMPEG_EMBEDDED
@@ -553,6 +554,7 @@ void Renderer::start() {
                settings
 #endif
   ]() {
+    struct Done { std::atomic<bool>& flag; ~Done() { flag = false; } } done{busy};
     if (!codec.empty())
       codec = "-c:v " + codec + " ";
     if (!bitrate.empty())
@@ -1452,3 +1454,74 @@ void Renderer::handleAudioRecording(PlayLayer *pl, int frame) {
   } else
     g.renderer.stopAudio();
 }
+
+#ifdef GEODE_IS_WINDOWS
+#include <Geode/modify/CCEGLView.hpp>
+
+// Fast Render: present only ~10 times a second while rendering, so the game
+// does not wait for the display on every frame. Capture is not affected.
+class $modify(WbFastRenderView, cocos2d::CCEGLView) {
+  void swapBuffers() {
+    auto& g = Global::get();
+    auto* mod = Mod::get();
+    // Live audio capture runs in real time, so it must not be sped up
+    bool fast = g.renderer.recording && mod->getSettingValue<bool>("render_fast") &&
+                !mod->getSavedValue<bool>("render_record_audio");
+
+    static std::chrono::steady_clock::time_point last;
+    auto now = std::chrono::steady_clock::now();
+    if (fast && now - last < std::chrono::milliseconds(100))
+      return;
+    last = now;
+    CCEGLView::swapBuffers();
+  }
+};
+#endif
+
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
+#ifdef GEODE_IS_ANDROID
+#include <EGL/egl.h>
+#else
+#include <OpenGL/OpenGL.h>
+#endif
+#include <Geode/modify/CCScheduler.hpp>
+
+// Fast Render on Android and macOS: instead of skipping frames,
+// stop waiting for vsync and lift the FPS cap while rendering.
+class $modify(WbFastRenderTick, cocos2d::CCScheduler) {
+  void update(float dt) {
+    CCScheduler::update(dt);
+
+    auto& g = Global::get();
+    auto* mod = Mod::get();
+    // Live audio capture runs in real time, so it must not be sped up
+    bool fast = g.renderer.recording && mod->getSettingValue<bool>("render_fast") &&
+                !mod->getSavedValue<bool>("render_record_audio");
+
+    static bool active = false;
+    static double oldInterval = 1.0 / 60.0;
+    if (fast == active)
+      return;
+    active = fast;
+
+    auto* director = cocos2d::CCDirector::sharedDirector();
+    if (fast)
+      oldInterval = director->getAnimationInterval();
+    director->setAnimationInterval(fast ? 1.0 / 1000.0 : oldInterval);
+#ifdef GEODE_IS_ANDROID
+    eglSwapInterval(eglGetCurrentDisplay(), fast ? 0 : 1);
+#else
+    static GLint oldSwap = 1;
+    if (auto context = CGLGetCurrentContext()) {
+      GLint swap = 0;
+      if (fast)
+        CGLGetParameter(context, kCGLCPSwapInterval, &oldSwap);
+      else
+        swap = oldSwap;
+      CGLSetParameter(context, kCGLCPSwapInterval, &swap);
+    }
+#endif
+  }
+};
+#endif
+
