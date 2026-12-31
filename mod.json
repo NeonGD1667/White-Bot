@@ -366,6 +366,18 @@
                 "Device (mobile/Mac)"
             ]
         },
+        "render_fast": {
+            "name": "Fast Render (not on iOS)",
+            "description": "Speeds up rendering. Windows: updates the screen about 10 times a second (turn off VSync). Android and Mac: stops waiting for VSync. Ignored when Record Audio is on.",
+            "type": "bool",
+            "default": false
+        },
+        "desync_report": {
+            "name": "Desync Report",
+            "description": "While playing with Frame Fixes, shows the first frame where the replay drifts.",
+            "type": "bool",
+            "default": false
+        },
         "render_motion_blur": {
             "name": "Motion Blur Samples",
             "description": "Frames blended into each video frame. 1 is off. Limited to TPS / FPS (4 at 240 TPS and 60 FPS).",
