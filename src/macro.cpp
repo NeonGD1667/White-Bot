@@ -76,6 +76,14 @@ void Macro::recordFrameFix(
         {p1->getPosition(), p1Rotation},
         {p2->getPosition(), p2Rotation}
     });
+
+    // Position alone is not enough: a wrong fall speed drifts again next frame
+    auto& fix = Global::get().macro.frameFixes.back();
+    fix.p1.velocityY = static_cast<float>(p1->m_yVelocity);
+    fix.p2.velocityY = static_cast<float>(p2->m_yVelocity);
+    fix.p1.hasVelocity = fix.p2.hasVelocity = true;
+    fix.p1.velocityX = static_cast<float>(p1->m_platformerXVelocity);
+    fix.p2.velocityX = static_cast<float>(p2->m_platformerXVelocity);
 }
 
 bool Macro::flipControls() {
@@ -671,7 +679,7 @@ bool fromModel(
             macro.inputs.back().frame;
 
     macro.DllBotMacro =
-        macro.botInfo.name == "Dll Bot";
+        isNativeMacro(macro.botInfo.name, macro.botInfo.version);
 
     return true;
 }
