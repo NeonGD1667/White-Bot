@@ -190,7 +190,7 @@ void MacroCell::handleLoad() {
     g.macro.canChangeFPS = false;
 
     // Check whether the loaded macro was created by Dll Bot.
-    g.macro.DllBotMacro = g.macro.botInfo.name == "Dll Bot";
+    g.macro.DllBotMacro = isNativeMacro(g.macro.botInfo.name, g.macro.botInfo.version);
 
     bool legacyGdrMacro =
         wbfs::extension(path) == ".gdr" && !g.macro.DllBotMacro;

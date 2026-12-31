@@ -105,6 +105,7 @@ class MacroFormatPickerLayer : public geode::Popup {
     bool setup() {
         setTitle("Select Formats");
         auto menu = CCMenu::create();
+        menu->setPosition(m_size / 2);
         m_mainLayer->addChild(menu);
         auto current = wb::macro_save_ui::selected();
         for (size_t i = 0; i < wb::macro_save_ui::kFormats.size(); ++i) {
@@ -160,22 +161,23 @@ class MacroFormatSettingsLayer : public geode::Popup {
     bool setup() {
         setTitle("Save Format Settings");
         auto menu = CCMenu::create();
+        menu->setPosition(m_size / 2);
         m_mainLayer->addChild(menu);
 
         auto defaultText = CCLabelBMFont::create("Default Format", "bigFont.fnt");
         defaultText->setScale(0.55f);
-        defaultText->setPosition({-75, 77});
+        defaultText->setPosition({-62, 84});
         menu->addChild(defaultText);
 
         m_defaultSprite = ButtonSprite::create(wb::macro_save_ui::name(wb::macro_save_ui::defaultFormat()).c_str(), 90, true, "bigFont.fnt", "GJ_button_04.png", 0, 0.55f);
         auto defaultButton = CCMenuItemSpriteExtra::create(
             m_defaultSprite, this, menu_selector(MacroFormatSettingsLayer::onNextDefault));
-        defaultButton->setPosition({65, 77});
+        defaultButton->setPosition({62, 84});
         menu->addChild(defaultButton);
 
         auto priorityTitle = CCLabelBMFont::create("Format Priority (select a row)", "bigFont.fnt");
         priorityTitle->setScale(0.48f);
-        priorityTitle->setPosition({0, 43});
+        priorityTitle->setPosition({0, 58});
         menu->addChild(priorityTitle);
 
         m_priority = wb::macro_save_ui::priority();
@@ -183,23 +185,24 @@ class MacroFormatSettingsLayer : public geode::Popup {
             auto label = CCLabelBMFont::create("", "chatFont.fnt");
             label->setAnchorPoint({0.f, 0.5f});
             label->setScale(0.62f);
-            label->setPosition({-94, 18.f - static_cast<float>(i) * 19.f});
+            label->setPosition({-94, 40.f - static_cast<float>(i) * 18.f});
             label->setTag(static_cast<int>(i));
             menu->addChild(label);
             m_labels.push_back(label);
             auto row = CCMenuItemSpriteExtra::create(ButtonSprite::create("Select", 45, true, "goldFont.fnt", "GJ_button_04.png", 0, 0.4f),
                 this, menu_selector(MacroFormatSettingsLayer::onSelectRow));
             row->setTag(static_cast<int>(i));
-            row->setPosition({80, 18.f - static_cast<float>(i) * 19.f});
+            row->setPosition({80, 40.f - static_cast<float>(i) * 18.f});
+            row->setScale(0.55f);
             menu->addChild(row);
         }
 
         auto up = CCMenuItemSpriteExtra::create(ButtonSprite::create("Up", 45, true, "goldFont.fnt", "GJ_button_04.png", 0, 0.45f), this, menu_selector(MacroFormatSettingsLayer::onMoveUp));
-        up->setPosition({-48, -91}); menu->addChild(up);
+        up->setPosition({-70, -112}); menu->addChild(up);
         auto down = CCMenuItemSpriteExtra::create(ButtonSprite::create("Down", 45, true, "goldFont.fnt", "GJ_button_04.png", 0, 0.45f), this, menu_selector(MacroFormatSettingsLayer::onMoveDown));
-        down->setPosition({10, -91}); menu->addChild(down);
+        down->setPosition({-8, -112}); menu->addChild(down);
         auto save = CCMenuItemSpriteExtra::create(ButtonSprite::create("Save"), this, menu_selector(MacroFormatSettingsLayer::onSave));
-        save->setPosition({75, -91}); menu->addChild(save);
+        save->setPosition({68, -112}); menu->addChild(save);
 
         refreshRows();
         return true;
@@ -240,13 +243,8 @@ class SaveMacroLayer : public geode::Popup {
 
     bool setup() {
         setTitle("Save Macro");
-        cocos2d::CCPoint offset = (CCDirector::sharedDirector()->getWinSize() - m_mainLayer->getContentSize()) / 2;
-        m_mainLayer->setPosition(m_mainLayer->getPosition() - offset);
-        m_closeBtn->setPosition(m_closeBtn->getPosition() + offset);
-        m_bgSprite->setPosition(m_bgSprite->getPosition() + offset);
-        m_title->setPosition(m_title->getPosition() + offset);
-
         auto menu = CCMenu::create();
+        menu->setPosition(m_size / 2);
         m_mainLayer->addChild(menu);
 
         authorInput = TextInput::create(104, "Author", "chatFont.fnt");
@@ -268,19 +266,19 @@ class SaveMacroLayer : public geode::Popup {
         menu->addChild(descInput);
 
         auto save = CCMenuItemSpriteExtra::create(ButtonSprite::create("Save"), this, menu_selector(SaveMacroLayer::onSave));
-        save->setPosition({0, -57}); menu->addChild(save);
+        save->setPosition({0, -43}); menu->addChild(save);
 
         auto select = CCMenuItemSpriteExtra::create(ButtonSprite::create("Select Format", 105, true, "bigFont.fnt", "GJ_button_04.png", 0, 0.55f),
             this, menu_selector(SaveMacroLayer::onSelectFormats));
-        select->setPosition({-64, -88}); menu->addChild(select);
+        select->setPosition({-64, -81}); menu->addChild(select);
 
         auto settings = CCMenuItemSpriteExtra::create(ButtonSprite::create("Save Format Settings", 125, true, "bigFont.fnt", "GJ_button_04.png", 0, 0.48f),
             this, menu_selector(SaveMacroLayer::onFormatSettings));
-        settings->setPosition({65, -88}); menu->addChild(settings);
+        settings->setPosition({65, -81}); menu->addChild(settings);
 
         formatSummary = CCLabelBMFont::create("", "chatFont.fnt");
         formatSummary->setScale(0.48f);
-        formatSummary->setPosition({0, -111});
+        formatSummary->setPosition({0, -108});
         menu->addChild(formatSummary);
         updateFormatSummary();
         return true;
@@ -299,7 +297,7 @@ class SaveMacroLayer : public geode::Popup {
     }
 
 public:
-    STATIC_CREATE(SaveMacroLayer, 285, 220)
+    STATIC_CREATE(SaveMacroLayer, 285, 236)
 
     static void open() {
         if (Global::get().macro.inputs.empty()) {

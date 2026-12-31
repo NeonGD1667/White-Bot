@@ -257,7 +257,7 @@ bool MacroSwapperLayer::loadSlot(int slot, bool notify) {
     g.currentFrameFix = 0;
     g.restart = true;
     g.macro.canChangeFPS = false;
-    g.macro.DllBotMacro = g.macro.botInfo.name == "Dll Bot";
+    g.macro.DllBotMacro = isNativeMacro(g.macro.botInfo.name, g.macro.botInfo.version);
 
     // If a macro is already playing, stop it first. The next toggle then
     // starts playback with the newly loaded macro.

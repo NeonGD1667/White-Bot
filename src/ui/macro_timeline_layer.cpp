@@ -85,7 +85,7 @@ bool MacroTimelineLayer::setup() {
   g.state = state::playing;
   g.currentAction = 0;
   g.currentFrameFix = 0;
-  g.macro.DllBotMacro = g.macro.botInfo.name == "Dll Bot";
+  g.macro.DllBotMacro = isNativeMacro(g.macro.botInfo.name, g.macro.botInfo.version);
   Interface::updateLabels();
   Interface::updateButtons();
 

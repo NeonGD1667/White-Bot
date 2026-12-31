@@ -582,7 +582,7 @@ void RecordLayer::togglePlaying(CCObject *) {
     g.currentFrameFix = 0;
 
     g.macro.DllBotMacro =
-        g.macro.botInfo.name == "Dll Bot";
+        isNativeMacro(g.macro.botInfo.name, g.macro.botInfo.version);
 
     PlayLayer *pl = PlayLayer::get();
 

@@ -8,6 +8,7 @@
 #include "FeatureListLayer.hpp"
 #include "macro_editor.hpp"
 #include "gpu_check.hpp"
+#include "render_queue.hpp"
 #include <Geode/ui/ScrollLayer.hpp>
 #include "macro_index_popup.hpp"
 #include "macro_timeline_layer.hpp"
@@ -74,19 +75,33 @@ CCSprite* makeTabLabel(char const* text, bool active) {
     if (auto* box = CCScale9Sprite::create("square02b_001.png", {0, 0, 80, 80})) {
         box->setScale(0.2f);
         box->setContentSize({86.f / 0.2f, 22.f / 0.2f});
-        box->setColor(active ? ccc3(135, 215, 255) : ccc3(30, 34, 44));
+        box->setColor(active ? ccc3(135, 215, 255) : ccc3(218, 224, 235));
         box->setPosition({43.f, 11.f});
         holder->addChild(box);
     }
 
     if (auto* lbl = CCLabelBMFont::create(text, "bigFont.fnt")) {
         lbl->limitLabelWidth(76.f, 0.34f, 0.1f);
-        lbl->setColor(active ? ccc3(20, 30, 45) : ccc3(170, 185, 205));
+        lbl->setColor(active ? ccc3(20, 30, 45) : ccc3(80, 92, 115));
         lbl->setPosition({43.f, 11.f});
         holder->addChild(lbl, 1);
     }
 
     return holder;
+}
+
+// Dark text for labels sitting on the white theme; button captions stay as they are
+void darkenLabels(CCNode* node) {
+    if (!node || !node->getChildren()) return;
+    for (auto* child : CCArrayExt<CCNode*>(node->getChildren())) {
+        if (typeinfo_cast<CCMenuItem*>(child)) continue;
+        if (auto* label = typeinfo_cast<CCLabelBMFont*>(child)) {
+            if (std::string_view(label->getFntFile()) != "goldFont.fnt")
+                label->setColor(ccc3(40, 48, 66));
+            continue;
+        }
+        darkenLabels(child);
+    }
 }
 
 CCMenuItemToggler* makeToggle(
@@ -348,11 +363,20 @@ bool WbTabMenuLayer::initMenu() {
 
     applyMenuChrome();
 
+    // White theme: a white sheet replaces the textured background
+    m_bgSprite->setVisible(false);
+    if (auto* sheet = CCScale9Sprite::create("square02b_001.png", {0, 0, 80, 80})) {
+        sheet->setContentSize(m_size);
+        sheet->setColor(ccc3(255, 255, 255));
+        sheet->setPosition(m_size / 2);
+        m_mainLayer->addChild(sheet, -2);
+    }
+
     // One full-width content card under the tab bar
     if (auto* panel = CCScale9Sprite::create("square02b_001.png", {0, 0, 80, 80})) {
         panel->setScale(0.25f);
         panel->setContentSize({540.f / 0.25f, 248.f / 0.25f});
-        panel->setColor(ccc3(22, 25, 33));
+        panel->setColor(ccc3(232, 236, 243));
         panel->setOpacity(240);
         panel->setPosition({m_size.width / 2, 154.f});
         m_mainLayer->addChild(panel, 0);
@@ -361,7 +385,7 @@ bool WbTabMenuLayer::initMenu() {
     // Status bar, refreshed whenever a tab is selected
     if (auto* status = CCLabelBMFont::create(" ", "bigFont.fnt")) {
         status->setID("wb-status");
-        status->setColor(ccc3(135, 215, 255));
+        status->setColor(ccc3(35, 105, 170));
         status->setPosition({m_size.width / 2, 17.f});
         m_mainLayer->addChild(status, 2);
     }
@@ -747,6 +771,8 @@ void WbTabMenuLayer::selectTab(WbTab tab) {
         default:
             break;
     }
+
+    darkenLabels(m_content);
 }
 
 void WbTabMenuLayer::clearContent() {
@@ -1356,8 +1382,32 @@ void WbTabMenuLayer::buildRenderTab() {
         ButtonSprite::create("Check GPU / FFmpeg", "bigFont.fnt", "GJ_button_05.png", 0.5f),
         [](auto) { wb::showGpuCheck(); });
     check->setScale(0.7f);
-    check->setPosition({-10.f, -95.f});
+    check->setPosition({-115.f, -95.f});
     m_contentMenu->addChild(check);
+
+    // Render queue: queue the loaded macro, then render them all
+    auto* queueAdd = CCMenuItemExt::createSpriteExtra(
+        ButtonSprite::create("+ Queue", "bigFont.fnt", "GJ_button_05.png", 0.5f),
+        [](auto) { wb::queue::add(); });
+    queueAdd->setScale(0.7f);
+    queueAdd->setPosition({5.f, -95.f});
+    m_contentMenu->addChild(queueAdd);
+
+    auto* queueRun = CCMenuItemExt::createSpriteExtra(
+        ButtonSprite::create("Run Queue", "bigFont.fnt", "GJ_button_01.png", 0.5f),
+        [this](auto) {
+            if (!wb::queue::running && !wb::queue::items.empty() && PlayLayer::get()) {
+                queueInMainThread([self = Ref(this)] {
+                    self->onClose(nullptr);
+                    wb::queue::run();
+                });
+                return;
+            }
+            wb::queue::run();
+        });
+    queueRun->setScale(0.7f);
+    queueRun->setPosition({95.f, -95.f});
+    m_contentMenu->addChild(queueRun);
 
     // YouTube quick presets
     char const* quickNames[] = {"1080p60", "1440p60", "4K60"};
