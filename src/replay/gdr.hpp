@@ -146,6 +146,10 @@ struct PlayerState {
     float rotation = 0.f;
     /// false = "do not apply rotation for this fix" (set by the legacy string/XY frame-fix encodings).
     bool rotate = true;
+    /// Vertical velocity; only meaningful when hasVelocity is set (stored by WBR only).
+    float velocityY = 0.f;
+    float velocityX = 0.f;  // platformer only
+    bool hasVelocity = false;
     friend bool operator==(const PlayerState&, const PlayerState&) = default;
 };
 

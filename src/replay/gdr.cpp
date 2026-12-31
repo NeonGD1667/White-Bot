@@ -878,6 +878,7 @@ enum : std::uint8_t {
     kSecDeaths = 0x04,
     kSecReplayExt = 0x81,
     kSecInputExt = 0x82,
+    kSecFrameVelocity = 0x83,  // optional: older builds skip it
 };
 
 std::optional<Error> toInt32(std::int64_t v, const char* what, Format fmt) {
@@ -999,6 +1000,15 @@ public:
             Writer s;
             if (auto e = encodeFrameFixes(rp, s)) return *e;
             section(kSecFrameFixes, s);
+            const auto& f = rp.frameFixes;
+            if (std::any_of(f.begin(), f.end(), [](const FrameFix& x) { return x.p1.hasVelocity; })) {
+                Writer v;
+                encodeFloatColumn(v, f.size(), [&](std::size_t i) { return floatBits(f[i].p1.velocityY); });
+                encodeFloatColumn(v, f.size(), [&](std::size_t i) { return floatBits(f[i].p2.velocityY); });
+                encodeFloatColumn(v, f.size(), [&](std::size_t i) { return floatBits(f[i].p1.velocityX); });
+                encodeFloatColumn(v, f.size(), [&](std::size_t i) { return floatBits(f[i].p2.velocityX); });
+                section(kSecFrameVelocity, v);
+            }
             flags |= 1;
         }
         if (!rp.deaths.empty()) {
@@ -1095,7 +1105,7 @@ public:
             std::size_t offset = 0;
             bool present = false;
         };
-        std::array<Sec, 6> secs{};
+        std::array<Sec, 7> secs{};
         const auto slot = [](std::uint8_t id) -> int {
             switch (id) {
                 case kSecMeta: return 0;
@@ -1104,6 +1114,7 @@ public:
                 case kSecDeaths: return 3;
                 case kSecReplayExt: return 4;
                 case kSecInputExt: return 5;
+                case kSecFrameVelocity: return 6;
                 default: return -1;
             }
         };
@@ -1149,6 +1160,26 @@ public:
                 if (auto e = run(1, [&](Reader& r) { decodeInputs(r, out, lim); })) return *e;
             if (secs[2].present)
                 if (auto e = run(2, [&](Reader& r) { decodeFrameFixes(r, out, lim); })) return *e;
+            if (secs[2].present && secs[6].present)
+                if (auto e = run(6, [&](Reader& r) {
+                        auto& f = out.frameFixes;
+                        decodeFloatColumn(r, f.size(), [&](std::size_t i, std::uint32_t b) {
+                            f[i].p1.velocityY = std::bit_cast<float>(b);
+                            f[i].p1.hasVelocity = true;
+                        });
+                        decodeFloatColumn(r, f.size(), [&](std::size_t i, std::uint32_t b) {
+                            f[i].p2.velocityY = std::bit_cast<float>(b);
+                            f[i].p2.hasVelocity = true;
+                        });
+                        if (!r.atEnd()) {
+                            decodeFloatColumn(r, f.size(), [&](std::size_t i, std::uint32_t b) {
+                                f[i].p1.velocityX = std::bit_cast<float>(b);
+                            });
+                            decodeFloatColumn(r, f.size(), [&](std::size_t i, std::uint32_t b) {
+                                f[i].p2.velocityX = std::bit_cast<float>(b);
+                            });
+                        }
+                    })) return *e;
             if (secs[3].present)
                 if (auto e = run(3, [&](Reader& r) { decodeDeaths(r, out, lim); })) return *e;
             if (secs[4].present)
