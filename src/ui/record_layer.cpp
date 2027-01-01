@@ -262,20 +262,27 @@ class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
 
     // đổi texture nếu màu chưa giống Tinker: GJ_button_04 / 05 / 06
     auto *sprite = ButtonSprite::create(
-        "White Bot", 130, true, "bigFont.fnt",
-        "GJ_button_04.png", 30.f, 0.5f);
+        "White Bot", 100, true, "bigFont.fnt",
+        "GJ_button_04.png", 30.f, 0.4f);
 
     if (!sprite)
       return true;
 
+    // chừa chỗ cho icon bên phải
+    if (sprite->m_label)
+      sprite->m_label->setPositionX(sprite->m_label->getPositionX() - 9.f);
+
     // icon bên phải giống Tinker
     if (auto *icon =
             CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png")) {
-      icon->setScale(0.3f);
-      icon->setPosition({sprite->getContentSize().width - 18.f,
+      icon->setScale(0.26f);
+      icon->setPosition({sprite->getContentSize().width - 16.f,
                          sprite->getContentSize().height / 2.f});
       sprite->addChild(icon);
     }
+
+    // thu về cỡ các nút khác trong cột (khoảng 73 x 22)
+    sprite->setScale(0.73f);
 
     auto *btn = CCMenuItemSpriteExtra::create(
         sprite, this, menu_selector(RecordLayer::openMenu2));
@@ -297,7 +304,6 @@ class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
     fallback->setPosition({0.f, 0.f});
     this->addChild(fallback);
 
-    btn->setScale(72.f / btn->getContentSize().width);
     fallback->addChild(btn);
 
     if (!placeUnderRightColumn(this, fallback, btn)) {
