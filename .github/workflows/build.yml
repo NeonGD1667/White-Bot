@@ -1,5 +1,5 @@
 
-name: Build Geode Mod
+name: Build White Bot Mod
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
       - "**"
 
 env:
-  GEODE_SDK_VERSION: "6.0.0"
+  GEODE_SDK_VERSION: "6.2.1"
   GEODE_BINDINGS_REF: "87e339e570d4ff1fdb03387890d43921f52d549b"
   GEODE_CLI_VERSION: "v4.0.2"
 
@@ -68,7 +68,7 @@ jobs:
       - name: Upload Build Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: White-Bot-Geode-v6-2.2091
+          name: White-Bot-Build.zip
           path: ${{ steps.build.outputs.build-output }}
           if-no-files-found: error
 

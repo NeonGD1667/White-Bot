@@ -1,16 +1,16 @@
 {
-    "geode": "6.1.0",
+    "geode": "6.2.1",
     "gd": {
         "win": "2.2091",
         "android": "2.2091",
         "mac": "2.2091",
         "ios": "2.2091"
     },
-    "version": "v4.0.0",
+    "version": "v4.0.1",
     "id": "homeless.white-bot",
     "name": "White Bot",
     "developer": "Homeless Team",
-    "description": "Ultimate Bot for GD \u2013 v4 (Feature system, AutoStraightFly, AutoWaveSpam)",
+    "description": "Ultimate Bot for GD",
     "settings": {
         "button-setting": {
             "type": "custom:button",
