@@ -1,5 +1,6 @@
 #include "utils/safe_parse.hpp"
 #include "record_layer.hpp"
+#include "wb_fx.hpp"
 #include "wb_tab_menu.hpp"
 #include <Geode/ui/GeodeUI.hpp>
 #include "../blur.hpp"
@@ -14,6 +15,7 @@
 #include "macro_editor.hpp"
 #include "macro_index_popup.hpp"
 #include "macro_timeline_layer.hpp"
+#include "macro_swapper.hpp"
 #include "mirror_settings_layer.hpp"
 #include "noclip_settings_layer.hpp"
 #include "pathfinder_settings_layer.hpp"
@@ -260,20 +262,27 @@ class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
 
     // đổi texture nếu màu chưa giống Tinker: GJ_button_04 / 05 / 06
     auto *sprite = ButtonSprite::create(
-        "White Bot", 130, true, "bigFont.fnt",
-        "GJ_button_04.png", 30.f, 0.5f);
+        "White Bot", 100, true, "bigFont.fnt",
+        "GJ_button_04.png", 30.f, 0.4f);
 
     if (!sprite)
       return true;
 
+    // chừa chỗ cho icon bên phải
+    if (sprite->m_label)
+      sprite->m_label->setPositionX(sprite->m_label->getPositionX() - 9.f);
+
     // icon bên phải giống Tinker
     if (auto *icon =
             CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png")) {
-      icon->setScale(0.3f);
-      icon->setPosition({sprite->getContentSize().width - 18.f,
+      icon->setScale(0.26f);
+      icon->setPosition({sprite->getContentSize().width - 16.f,
                          sprite->getContentSize().height / 2.f});
       sprite->addChild(icon);
     }
+
+    // thu về cỡ các nút khác trong cột (khoảng 73 x 22)
+    sprite->setScale(0.73f);
 
     auto *btn = CCMenuItemSpriteExtra::create(
         sprite, this, menu_selector(RecordLayer::openMenu2));
@@ -295,7 +304,6 @@ class $modify(DllBotEditorPauseLayer, EditorPauseLayer) {
     fallback->setPosition({0.f, 0.f});
     this->addChild(fallback);
 
-    btn->setScale(72.f / btn->getContentSize().width);
     fallback->addChild(btn);
 
     if (!placeUnderRightColumn(this, fallback, btn)) {
@@ -315,16 +323,15 @@ $execute {
         auto &g = Global::get();
         g.frameOffset = value;
 
-        if (g.layer) {
-          static_cast<RecordLayer *>(g.layer)->warningLabel->setString(
-              ("WARNING: Currently recording / playing macros with a frame "
-               "offset of " +
-               std::to_string(value))
-                  .c_str());
-          static_cast<RecordLayer *>(g.layer)->warningLabel->setVisible(
-              value != 0);
-          static_cast<RecordLayer *>(g.layer)->warningSprite->setVisible(
-              value != 0);
+        if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+          if (layer->warningLabel) {
+            layer->warningLabel->setString(
+                ("WARNING: Currently recording / playing macros with a frame "
+                 "offset of " + std::to_string(value)).c_str());
+            layer->warningLabel->setVisible(value != 0);
+          }
+          if (layer->warningSprite)
+            layer->warningSprite->setVisible(value != 0);
         }
       });
 
@@ -343,7 +350,7 @@ $execute {
                       children->lastObject()))
             layer->keyBackClicked();
 
-          static_cast<RecordLayer *>(g.layer)->onClose(nullptr);
+          g.layer->onClose(nullptr);
           RecordLayer::openMenu(true);
         }
       });
@@ -389,6 +396,10 @@ void RecordLayer::openLoadMacro(CCObject *) {
       static_cast<geode::Popup *>(this), nullptr);
 }
 
+void RecordLayer::openMacroSwapper(CCObject *) {
+  MacroSwapperLayer::open();
+}
+
 RecordLayer *RecordLayer::openMenu(bool instant) {
   auto &g = Global::get();
   PlayLayer *pl = PlayLayer::get();
@@ -402,7 +413,7 @@ RecordLayer *RecordLayer::openMenu(bool instant) {
   CCObject *child;
 
   if (g.layer)
-    static_cast<RecordLayer *>(g.layer)->onClose(nullptr);
+    g.layer->onClose(nullptr);
 
   if (pl && g.mod->getSavedValue<bool>("menu_pause_on_open")) {
     if (!pl->m_isPaused)
@@ -422,7 +433,7 @@ RecordLayer *RecordLayer::openMenu(bool instant) {
   if (!g.mod->getSavedValue<bool>("classic_menu", false)) {
     auto* neo = WbTabMenuLayer::create();
     if (neo) {
-      neo->m_noElasticity = instant || g.speedhackEnabled;
+      neo->m_noElasticity = true; // keeps the fit-to-screen scale
       neo->show();
       g.layer = static_cast<geode::Popup*>(neo);
       return nullptr;
@@ -578,7 +589,7 @@ void RecordLayer::togglePlaying(CCObject *) {
     g.currentFrameFix = 0;
 
     g.macro.DllBotMacro =
-        g.macro.botInfo.name == "Dll Bot";
+        isNativeMacro(g.macro.botInfo.name, g.macro.botInfo.version);
 
     PlayLayer *pl = PlayLayer::get();
 
@@ -913,8 +924,7 @@ void RecordLayer::toggleSetting(CCObject *obj) {
           "PathFinder disabled.");
 
     if (g.layer)
-      static_cast<RecordLayer *>(g.layer)
-          ->onClose(nullptr);
+      g.layer->onClose(nullptr);
   }
 
   if (id == "macro_coin_finder") {
@@ -1122,6 +1132,14 @@ bool RecordLayer::setup() {
   m_bgSprite->setPosition(
       m_bgSprite->getPosition() + offset);
 
+  // Morphing background: above the popup sprite, below everything added later
+  if (Mod::get()->getSettingValue<bool>("menu_glow_enabled")) {
+    if (auto* bg = wb::fx::background(m_bgSprite->getContentSize(), 0.35f)) {
+      bg->setPosition(m_bgSprite->getPosition());
+      m_mainLayer->addChild(bg, m_bgSprite->getZOrder());
+    }
+  }
+
   m_closeBtn->setPosition(
       m_closeBtn->getPosition() +
       ccp(-6.75, 6.75));
@@ -1192,7 +1210,7 @@ bool RecordLayer::setup() {
 
   CCLabelBMFont *versionLabel =
       CCLabelBMFont::create(
-          ("White Bot " + WhiteBotVersion).c_str(),
+          fmt::format("White Bot {}-Neon", Mod::get()->getVersion().toVString()).c_str(),
           "chatFont.fnt");
 
   versionLabel->setOpacity(63);
@@ -2010,6 +2028,29 @@ if (macroIndexSpr) {
         macroIndexBtn);
   }
 
+  auto const corner =
+      CCDirector::sharedDirector()->getWinSize() / 2 - m_size / 2;
+
+  // Macro Swapper, above Macro Index
+  if (auto* swapSpr = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png")) {
+    swapSpr->setScale(30.f / swapSpr->getContentSize().width);
+    auto* swapBtn = CCMenuItemSpriteExtra::create(
+        swapSpr, this, menu_selector(RecordLayer::openMacroSwapper));
+    swapBtn->setPosition(corner + ccp(-16, 82));
+    m_buttonMenu->addChild(swapBtn);
+  }
+
+  // Switch back to the new UI
+  auto* uiToggle = CCMenuItemToggler::createWithStandardSprites(
+      this, menu_selector(RecordLayer::onNewUI), 0.6f);
+  uiToggle->setPosition(corner + ccp(-16, 122));
+  m_buttonMenu->addChild(uiToggle);
+
+  auto* uiLabel = CCLabelBMFont::create("New UI", "bigFont.fnt");
+  uiLabel->setScale(0.25f);
+  uiLabel->setPosition(corner + ccp(-16, 107));
+  m_buttonMenu->addChild(uiLabel);
+
   if (!Mod::get()->setSavedValue<bool>(
           "dickord", true))
     dickordSpr->runAction(
@@ -2029,6 +2070,16 @@ if (macroIndexSpr) {
             nullptr));
 
   return true;
+}
+
+void RecordLayer::onNewUI(CCObject*) {
+  Mod::get()->setSavedValue("classic_menu", false);
+
+  // Switch next frame: the toggle belongs to this popup
+  geode::queueInMainThread([self = Ref(this)] {
+    self->onClose(nullptr);
+    RecordLayer::openMenu(true);
+  });
 }
 
 void RecordLayer::setToggleMember(

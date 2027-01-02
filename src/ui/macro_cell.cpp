@@ -167,8 +167,8 @@ void MacroCell::handleLoad() {
         else if (p2)
             players[0] = false;
 
-        if (mergeLayer) {
-            typeinfo_cast<MacroEditLayer*>(mergeLayer)->mergeMacro(
+        if (auto* editor = typeinfo_cast<MacroEditLayer*>(mergeLayer)) {
+            editor->mergeMacro(
                 newMacro.inputs,
                 players,
                 static_cast<LoadMacroLayer*>(loadLayer)
@@ -190,7 +190,7 @@ void MacroCell::handleLoad() {
     g.macro.canChangeFPS = false;
 
     // Check whether the loaded macro was created by Dll Bot.
-    g.macro.DllBotMacro = g.macro.botInfo.name == "Dll Bot";
+    g.macro.DllBotMacro = isNativeMacro(g.macro.botInfo.name, g.macro.botInfo.version);
 
     bool legacyGdrMacro =
         wbfs::extension(path) == ".gdr" && !g.macro.DllBotMacro;
@@ -207,9 +207,7 @@ void MacroCell::handleLoad() {
     }
 
     if (!newLayer)
-        newLayer = g.layer != nullptr
-            ? static_cast<RecordLayer*>(g.layer)
-            : nullptr;
+        newLayer = typeinfo_cast<RecordLayer*>(g.layer);
 
     if (newLayer)
         newLayer->updateTPS();

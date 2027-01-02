@@ -7,7 +7,9 @@ class AutoSwiftClickSettingsLayer : public geode::Popup {
 private:
   TextInput *countInput = nullptr;
 
+  public:
   STATIC_CREATE(AutoSwiftClickSettingsLayer, 200, 120)
+  private:
 
   // Geode v6: TextInput callbacks replace the removed TextInputDelegate.
   void textChanged() {

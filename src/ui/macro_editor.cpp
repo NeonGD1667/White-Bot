@@ -1,5 +1,6 @@
 #include "macro_editor.hpp"
 #include "record_layer.hpp"
+#include "utils/safe_parse.hpp"
 
 #include <Geode/modify/FLAlertLayer.hpp>
 

@@ -1,5 +1,8 @@
+#include "global.hpp"
+#include "includes.hpp"
 #include "ui/game_ui.hpp"
 #include "ui/record_layer.hpp"
+#include "utils/safe_parse.hpp"
 
 #include <Geode/binding/LevelEditorLayer.hpp>
 #include <Geode/modify/CCTextInputNode.hpp>
@@ -350,9 +353,9 @@ void Global::toggleSpeedhack() {
                        !g.mod->getSavedValue<bool>("macro_speedhack_enabled"));
   g.speedhackEnabled = g.mod->getSavedValue<bool>("macro_speedhack_enabled");
 
-  if (g.layer) {
-    if (static_cast<RecordLayer *>(g.layer)->speedhackToggle)
-      static_cast<RecordLayer *>(g.layer)->speedhackToggle->toggle(
+  if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+    if (layer->speedhackToggle)
+      layer->speedhackToggle->toggle(
           g.mod->getSavedValue<bool>("macro_speedhack_enabled"));
   }
 
@@ -373,9 +376,9 @@ void Global::frameStepperOn() {
   g.mod->setSavedValue("macro_frame_stepper", true);
   g.frameStepper = true;
 
-  if (g.layer) {
-    if (static_cast<RecordLayer *>(g.layer)->frameStepperToggle)
-      static_cast<RecordLayer *>(g.layer)->frameStepperToggle->toggle(true);
+  if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+    if (layer->frameStepperToggle)
+      layer->frameStepperToggle->toggle(true);
   }
 
   if (PlayLayer::get())
@@ -399,9 +402,9 @@ void Global::frameStepperOff() {
     g.frameStepperMusicTime = 0;
   }
 
-  if (g.layer) {
-    if (static_cast<RecordLayer *>(g.layer)->frameStepperToggle)
-      static_cast<RecordLayer *>(g.layer)->frameStepperToggle->toggle(false);
+  if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+    if (layer->frameStepperToggle)
+      layer->frameStepperToggle->toggle(false);
   }
 
   Interface::updateButtons();
@@ -602,5 +605,5 @@ $execute {
 
   g.macro.author = "N/A";
   g.macro.description = "N/A";
-  g.macro.gameVersion = 2.2081;
+  g.macro.gameVersion = 2.2091;
 };

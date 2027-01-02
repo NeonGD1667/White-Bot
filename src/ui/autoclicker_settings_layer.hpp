@@ -23,7 +23,9 @@ private:
 	CCMenuItemToggler* toggleP1 = nullptr;
 	CCMenuItemToggler* toggleP2 = nullptr;
 
+	public:
 	STATIC_CREATE(AutoclickerLayer, 250, 240)
+	private:
 
 	// Geode v6: TextInput no longer wraps CCTextInputNode. Every input
 	// registers this as its setCallback lambda in setup().

@@ -20,11 +20,14 @@ void ensureHud(PlayLayer* pl) {
 
 void updateHud() {
     if (!g_hudLabel) return;
-    auto& r = Renderer::get();
+
+    auto& r = Global::get().renderer;
+
     if (!r.recording) {
         g_hudLabel->setVisible(false);
         return;
     }
+
     g_hudLabel->setVisible(true);
     g_hudLabel->setString(fmt::format(
         "REC  {}  finish@{}",

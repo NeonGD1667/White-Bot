@@ -92,6 +92,8 @@ public:
   void moreSettings(CCObject*) { geode::openSettingsPopup(mod, false); }
   void updateDots();
   void openLoadMacro(CCObject*);
+  void openMacroSwapper(CCObject*);
+  void onNewUI(CCObject*);
   void openSaveMacro(CCObject*);
   void openMacroIndex(CCObject*);
   void showCodecPopup(CCObject*);

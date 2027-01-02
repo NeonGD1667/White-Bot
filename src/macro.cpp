@@ -1,4 +1,8 @@
 #include "includes.hpp"
+#include "utils/safe_parse.hpp"
+#include "macro/MacroFormat.hpp"
+#include "replay/v4/HydroCodec.hpp"
+#include "replay/v4/OxyCodec.hpp"
 #include "ui/game_ui.hpp"
 #include "ui/record_layer.hpp"
 
@@ -72,6 +76,14 @@ void Macro::recordFrameFix(
         {p1->getPosition(), p1Rotation},
         {p2->getPosition(), p2Rotation}
     });
+
+    // Position alone is not enough: a wrong fall speed drifts again next frame
+    auto& fix = Global::get().macro.frameFixes.back();
+    fix.p1.velocityY = static_cast<float>(p1->m_yVelocity);
+    fix.p2.velocityY = static_cast<float>(p2->m_yVelocity);
+    fix.p1.hasVelocity = fix.p2.hasVelocity = true;
+    fix.p1.velocityX = static_cast<float>(p1->m_platformerXVelocity);
+    fix.p2.velocityX = static_cast<float>(p2->m_platformerXVelocity);
 }
 
 bool Macro::flipControls() {
@@ -116,6 +128,8 @@ void Macro::autoSave(GJGameLevel* level, int number) {
         GJAccountManager::sharedState()
             ? GJAccountManager::sharedState()->m_username
             : "";
+
+    auto& g = Global::get();
 
     // Long macros (4+ minutes): Hydro. Otherwise WBR (compact + frame fixes).
     float fps = g.macro.framerate > 1.f ? g.macro.framerate : 240.f;
@@ -293,8 +307,8 @@ void Macro::updateTPS() {
         );
     }
 
-    if (g.layer)
-        static_cast<RecordLayer*>(g.layer)->updateTPS();
+    if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer))
+        layer->updateTPS();
 }
 
 int Macro::save(
@@ -665,7 +679,7 @@ bool fromModel(
             macro.inputs.back().frame;
 
     macro.DllBotMacro =
-        macro.botInfo.name == "Dll Bot";
+        isNativeMacro(macro.botInfo.name, macro.botInfo.version);
 
     return true;
 }
@@ -2074,24 +2088,19 @@ void Macro::togglePlaying() {
 
     auto& g = Global::get();
 
-    if (g.layer) {
-        auto* layer =
-            static_cast<RecordLayer*>(
-                g.layer
-            );
-
-        layer->playing->toggle(
-            g.state != state::playing
-        );
-
+    if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+        if (layer->playing)
+            layer->playing->toggle(g.state != state::playing);
         layer->togglePlaying(nullptr);
-    }
-    else {
-        auto* layer =
-            RecordLayer::create();
+    } else {
+        if (g.layer)
+            g.layer->onClose(nullptr);
 
-        layer->togglePlaying(nullptr);
-        layer->onClose(nullptr);
+        auto* newLayer = RecordLayer::create();
+        if (!newLayer)
+            return;
+        newLayer->togglePlaying(nullptr);
+        newLayer->onClose(nullptr);
     }
 }
 
@@ -2101,24 +2110,19 @@ void Macro::toggleRecording() {
 
     auto& g = Global::get();
 
-    if (g.layer) {
-        auto* layer =
-            static_cast<RecordLayer*>(
-                g.layer
-            );
-
-        layer->recording->toggle(
-            g.state != state::recording
-        );
-
+    if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer)) {
+        if (layer->recording)
+            layer->recording->toggle(g.state != state::recording);
         layer->toggleRecording(nullptr);
-    }
-    else {
-        auto* layer =
-            RecordLayer::create();
+    } else {
+        if (g.layer)
+            g.layer->onClose(nullptr);
 
-        layer->toggleRecording(nullptr);
-        layer->onClose(nullptr);
+        auto* newLayer = RecordLayer::create();
+        if (!newLayer)
+            return;
+        newLayer->toggleRecording(nullptr);
+        newLayer->onClose(nullptr);
     }
 }
 

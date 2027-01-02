@@ -210,8 +210,8 @@ class $modify(PlayLayer) {
 
             g.macro.framerate = 240.f;
 
-            if (g.layer)
-                static_cast<RecordLayer*>(g.layer)->updateTPS();
+            if (auto* layer = typeinfo_cast<RecordLayer*>(g.layer))
+                layer->updateTPS();
 
             PlayerData p1Data =
                 PlayerPracticeFixes::saveData(m_player1);
@@ -330,6 +330,19 @@ class $modify(BGLHook, GJBaseGameLayer) {
             g.renderer.recordingAudio;
 
         if (g.state != state::none || rendering) {
+
+            // Macros store whole frames, so inputs between steps cannot be replayed
+            static bool warned = false;
+            if (m_clickBetweenSteps) {
+                m_clickBetweenSteps = false;
+                Notification::create("Click Between Steps turned off for the bot",
+                    NotificationIcon::Warning)->show();
+            }
+            if (!warned && Loader::get()->isModLoaded("syzzi.click_between_frames")) {
+                warned = true;
+                Notification::create("Disable Click Between Frames: macros will desync",
+                    NotificationIcon::Warning)->show();
+            }
 
             if (!g.firstAttempt) {
                 g.renderer.dontRender = false;
@@ -671,11 +684,31 @@ class $modify(BGLHook, GJBaseGameLayer) {
             cocos2d::CCPoint pos2 =
                 p2->getPosition();
 
+            // Desync report: how far off we were before this fix corrects it
+            static bool reported = false;
+            if (g.currentFrameFix == 0)
+                reported = false;
+            if (!reported && g.mod->getSettingValue<bool>("desync_report") &&
+                (fix.p1.pos.x != 0.f || fix.p1.pos.y != 0.f)) {
+                float const off = cocos2d::ccpDistance(p1->getPosition(), fix.p1.pos);
+                if (off > 1.f) {
+                    reported = true;
+                    auto text = fmt::format("Desync at frame {}: off by {:.1f} units", fix.frame, off);
+                    log::warn("{}", text);
+                    Notification::create(text.c_str(), NotificationIcon::Warning)->show();
+                }
+            }
+
             if (
                 fix.p1.pos.x != 0.f &&
                 fix.p1.pos.y != 0.f
             )
                 p1->setPosition(fix.p1.pos);
+
+            if (fix.p1.hasVelocity)
+                p1->m_yVelocity = fix.p1.velocityY;
+            if (fix.p1.hasVelocity && p1->m_isPlatformer)
+                p1->m_platformerXVelocity = fix.p1.velocityX;
 
             if (
                 fix.p1.rotate &&
@@ -703,6 +736,11 @@ class $modify(BGLHook, GJBaseGameLayer) {
                         fix.p2.rotation
                     );
             }
+
+            if (m_gameState.m_isDualMode && fix.p2.hasVelocity)
+                p2->m_yVelocity = fix.p2.velocityY;
+            if (m_gameState.m_isDualMode && fix.p2.hasVelocity && p2->m_isPlatformer)
+                p2->m_platformerXVelocity = fix.p2.velocityX;
 
             g.currentFrameFix++;
         }

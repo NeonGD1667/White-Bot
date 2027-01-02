@@ -86,7 +86,7 @@
         "keybind_macro_swapper": {
             "type": "keybind",
             "name": "Macro Swapper",
-            "description": "Opens the Macro Swapper.",
+            "description": "Loads and starts playback of the other assigned macro slot.",
             "default": "F6"
         },
         "editor_keybinds": {
@@ -285,7 +285,7 @@
         "seasonal_logo": {
             "type": "bool",
             "name": "Seasonal Play Logo",
-            "description": "Replace the main menu Play button with a seasonal White Bot logo. Cycle button appears next to Play.",
+            "description": "Replace the White Bot pause button with a seasonal White Bot logo. Cycle button appears next to Play.",
             "default": true
         },
         "menu-title": {
@@ -307,17 +307,17 @@
         },
         "menu_glow_enabled": {
             "name": "Animated glow background",
-            "description": "Shows the moving glow balls behind the menu.",
+            "description": "Morphing shapes behind the menu, fading between the two glow colors.",
             "type": "bool",
             "default": true
         },
         "menu_glow_color_blue": {
-            "name": "Glow blue color",
+            "name": "Background color 1",
             "type": "color",
             "default": "#001E96"
         },
         "menu_glow_color_violet": {
-            "name": "Glow violet color",
+            "name": "Background color 2",
             "type": "color",
             "default": "#50009B"
         },
@@ -362,8 +362,29 @@
                 "CPU",
                 "NVIDIA (NVENC)",
                 "AMD (AMF)",
-                "Intel (QSV)"
+                "Intel (QSV)",
+                "Device (mobile/Mac)"
             ]
+        },
+        "render_fast": {
+            "name": "Fast Render (not on iOS)",
+            "description": "Speeds up rendering. Windows: updates the screen about 10 times a second (turn off VSync). Android and Mac: stops waiting for VSync. Ignored when Record Audio is on.",
+            "type": "bool",
+            "default": false
+        },
+        "desync_report": {
+            "name": "Desync Report",
+            "description": "While playing with Frame Fixes, shows the first frame where the replay drifts.",
+            "type": "bool",
+            "default": false
+        },
+        "render_motion_blur": {
+            "name": "Motion Blur Samples",
+            "description": "Frames blended into each video frame. 1 is off. Limited to TPS / FPS (4 at 240 TPS and 60 FPS).",
+            "type": "int",
+            "default": 1,
+            "min": 1,
+            "max": 8
         },
         "homeless_aggressive_presets": {
             "name": "homeless: Aggressive Presets (CPU)",
@@ -377,39 +398,6 @@
             "type": "bool",
             "default": true
         },
-        "auto_straight_fly": {
-            "name": "Auto Straight Fly",
-            "description": "Auto-hold to keep ship/UFO flying straighter",
-            "type": "bool",
-            "default": false
-        },
-        "auto_straight_fly_strength": {
-            "name": "Straight Fly Strength",
-            "type": "float",
-            "default": 1.0,
-            "min": 0.1,
-            "max": 3.0
-        },
-        "auto_wave_spam": {
-            "name": "Auto Wave Spam",
-            "description": "Auto spam clicks in wave mode",
-            "type": "bool",
-            "default": false
-        },
-        "auto_wave_spam_hold": {
-            "name": "Wave Spam Hold Frames",
-            "type": "int",
-            "default": 1,
-            "min": 1,
-            "max": 30
-        },
-        "auto_wave_spam_release": {
-            "name": "Wave Spam Release Frames",
-            "type": "int",
-            "default": 1,
-            "min": 1,
-            "max": 30
-        },
         "pathfinder_auto_checkpoint": {
             "name": "PathFinder Auto Checkpoint",
             "description": "Place practice checkpoints while PathFinder runs (PC)",
@@ -420,7 +408,7 @@
             ]
         },
         "homeless_zero_copy": {
-            "name": "homeless: Zero-Copy Attempt",
+            "name": "Zero-Copy (experimental; Windows needs NVIDIA)",
             "description": "Prefer GPU encoder path with minimal CPU copies when HW accel is selected. Full CUDA surface import needs matching FFmpeg build.",
             "type": "bool",
             "default": false
@@ -433,6 +421,7 @@
             "resources/telegram.png"
         ],
         "files": [
+            "resources/logos/*.png",
             "resources/default_hold_click.mp3",
             "resources/default_release_click.mp3",
             "resources/default_hold_left.mp3",

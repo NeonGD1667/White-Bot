@@ -44,6 +44,10 @@ void MacroTimelineLayer::open() {
 
   auto *layer = create();
   layer->m_noElasticity = true;
+  // 580x320 does not fit 16:9 screens: scale down
+  auto const win = CCDirector::sharedDirector()->getWinSize();
+  layer->m_mainLayer->setScale(
+      std::min({1.f, (win.width - 16.f) / 580.f, (win.height - 12.f) / 320.f}));
   layer->show();
 }
 
@@ -81,7 +85,7 @@ bool MacroTimelineLayer::setup() {
   g.state = state::playing;
   g.currentAction = 0;
   g.currentFrameFix = 0;
-  g.macro.DllBotMacro = g.macro.botInfo.name == "Dll Bot";
+  g.macro.DllBotMacro = isNativeMacro(g.macro.botInfo.name, g.macro.botInfo.version);
   Interface::updateLabels();
   Interface::updateButtons();
 

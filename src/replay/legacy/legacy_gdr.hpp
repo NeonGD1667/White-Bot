@@ -55,6 +55,9 @@ struct FrameData {
     cocos2d::CCPoint pos = {0.f, 0.f};
     float rotation = 0.f;
     bool rotate = true;
+    float velocityY = 0.f;
+    float velocityX = 0.f;
+    bool hasVelocity = false;
 };
 
 struct FrameFix {

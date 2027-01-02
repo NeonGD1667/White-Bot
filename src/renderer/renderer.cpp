@@ -1,6 +1,8 @@
 #include <cstring>
 #include "utils/safe_parse.hpp"
 #include "../includes.hpp"
+#include "surface_encoder.hpp"
+#include "../ui/gpu_check.hpp"
 #include "../ui/game_ui.hpp"
 #include "../utils/subprocess.hpp"
 
@@ -329,7 +331,22 @@ void Renderer::start() {
   usingMultithreading = mod->getSettingValue<bool>("homeless_multithreading");
 
   std::string hwAccel = mod->getSettingValue<std::string>("homeless_hw_accel");
-  if (hwAccel == "NVIDIA (NVENC)") {
+  // Each platform only has its own hardware encoder
+  bool deviceHw = false;
+#ifdef GEODE_IS_WINDOWS
+  if (hwAccel == "Device (mobile/Mac)") hwAccel = "CPU";
+#else
+  deviceHw = hwAccel == "Device (mobile/Mac)";
+  hwAccel = "CPU";
+#endif
+
+  if (deviceHw) {
+#ifdef GEODE_IS_ANDROID
+    codec = "h264_mediacodec";
+#else
+    codec = "h264_videotoolbox";
+#endif
+  } else if (hwAccel == "NVIDIA (NVENC)") {
     codec = "h264_nvenc";
   } else if (hwAccel == "AMD (AMF)") {
     codec = "h264_amf";
@@ -354,6 +371,10 @@ void Renderer::start() {
       mod->getSettingValue<bool>("homeless_aggressive_presets");
   usingManualVFlip = mod->getSettingValue<bool>("homeless_vflip_manual");
   usingZeroCopy = mod->getSettingValue<bool>("homeless_zero_copy");
+  if (usingZeroCopy && !wb::zeroCopySupported()) {
+    usingZeroCopy = false; // the setting is kept for PCs that have NVENC
+    log::info("Zero-copy disabled: this GPU has no NVENC");
+  }
 
   // Zero-copy path: require PBO capture + prefer GPU encode, skip CPU vflip filter when possible
   if (usingZeroCopy) {
@@ -362,11 +383,14 @@ void Renderer::start() {
     usingManualVFlip = true; // flip once while mapping PBO — skip FFmpeg vflip filter
     framePool.clear();
     frameBytes = 0;
+#ifdef GEODE_IS_WINDOWS
     if (hwAccel == "CPU") {
       hwAccel = "NVIDIA (NVENC)";
       codec = "h264_nvenc";
       log::info("Zero-copy: auto-selected NVENC + triple-PBO capture");
-    } else {
+    } else
+#endif
+    {
       log::info("Zero-copy: PBO={} HW={} codec={}",
                 renderer.usingPBOs, hwAccel, codec);
     }
@@ -465,6 +489,9 @@ void Renderer::start() {
   settings.m_fps = fps;
   settings.m_outputFile = path;
   settings.m_colorspaceFilters = videoArgs;
+  // Hardware encoders take NV12, which the colorspace filter rejects
+  if (deviceHw)
+    settings.m_colorspaceFilters = "";
 
   // homeless: API-specific settings
   if (usingManualVFlip) {
@@ -497,6 +524,29 @@ void Renderer::start() {
         ->show();
   }
 
+  // Samples blended into one output frame, limited by how often the game ticks
+  int const maxSamples = std::max(1, static_cast<int>(Global::getTPS() / fps));
+  blurSamples = std::clamp(
+      static_cast<int>(mod->getSettingValue<int64_t>("render_motion_blur")), 1, maxSamples);
+
+#ifdef WB_ZERO_COPY
+  g_surfaceMode = false;
+  if (usingZeroCopy) {
+    float mbps = geode::utils::numFromString<float>(
+        mod->getSavedValue<std::string>("render_bitrate")).unwrapOr(12.f);
+    g_surfaceMode = g_surfaceEncoder.start(
+        width, height, fps, static_cast<int>(mbps * 1000000.f), path);
+    if (g_surfaceMode) {
+      blurSamples = 1;
+      usingMultithreading = true; // lets the waiting thread sleep
+      log::info("Zero-copy: frames go straight to the hardware encoder");
+    } else {
+      log::warn("Zero-copy surface unavailable, using the normal encoder");
+    }
+  }
+#endif
+
+  busy = true;
   std::thread([&, path, songFile, songOffset, fadeIn, fadeOut, extension,
                renderHDR, bitrateApi
 #ifdef WB_FFMPEG_EMBEDDED
@@ -504,6 +554,7 @@ void Renderer::start() {
                settings
 #endif
   ]() {
+    struct Done { std::atomic<bool>& flag; ~Done() { flag = false; } } done{busy};
     if (!codec.empty())
       codec = "-c:v " + codec + " ";
     if (!bitrate.empty())
@@ -540,7 +591,13 @@ void Renderer::start() {
     if (fadeInVideo)
       fadeArgs = fmt::format(",fade=t=in:st=0:d={}", fadeInTime);
 
-    if (usingApi) {
+    bool surfaceMode = false;
+#ifdef WB_ZERO_COPY
+    surfaceMode = g_surfaceMode;
+#endif
+    if (surfaceMode) {
+      // Frames are encoded on the main thread
+    } else if (usingApi) {
 #ifdef WB_FFMPEG_EMBEDDED
       auto initSettings = settings;
       auto res = ffmpeg.init(initSettings);
@@ -558,6 +615,22 @@ void Renderer::start() {
                   ->show();
             });
           }
+        }
+      }
+      // Fall back to x264 if a hardware encoder cannot be opened
+      auto const& hw = initSettings.m_codec;
+      if (res.isErr() && (hw.ends_with("_nvenc") || hw.ends_with("_amf") ||
+                          hw.ends_with("_qsv") || hw.ends_with("_mediacodec") ||
+                          hw.ends_with("_videotoolbox"))) {
+        log::warn("{} failed, using libx264: {}", hw, res.unwrapErr());
+        initSettings.m_codec = "libx264";
+        res = ffmpeg.init(initSettings);
+        if (res.isOk()) {
+          Loader::get()->queueInMainThread([] {
+            Notification::create("GPU encoder unavailable, rendering on CPU",
+                                 NotificationIcon::Warning)
+                ->show();
+          });
         }
       }
       if (res.isErr()) {
@@ -593,6 +666,9 @@ void Renderer::start() {
 #endif
     }
 
+    std::vector<uint16_t> blurSum;
+    unsigned blurCount = 0;
+
     // homeless: Multithreaded frame pulling
     while (recording || pause || recordingAudio || frameHasData ||
            (!frameQueue.empty() && usingMultithreading)) {
@@ -613,13 +689,32 @@ void Renderer::start() {
       }
       lock.unlock();
 
+      if (popped && blurSamples > 1) {
+        blurSum.resize(frame.size(), 0);
+        for (size_t i = 0; i < frame.size(); ++i)
+          blurSum[i] += frame[i];
+
+        if (++blurCount < blurSamples) {
+          if (usingZeroCopy || usingMultithreading)
+            releaseFrameBuffer(std::move(frame));
+          continue;
+        }
+
+        for (size_t i = 0; i < frame.size(); ++i)
+          frame[i] = static_cast<uint8_t>(blurSum[i] / blurCount);
+        std::fill(blurSum.begin(), blurSum.end(), 0);
+        blurCount = 0;
+      }
+
       if (popped) {
         if (usingApi) {
 #ifdef WB_FFMPEG_EMBEDDED
           auto res = ffmpeg.writeFrame(frame);
           if (res.isErr()) {
-            Loader::get()->queueInMainThread([] {
-              FLAlertLayer::create("Error", "FFmpeg API failed: ", "Ok")
+            std::string err = res.unwrapErr();
+            Loader::get()->queueInMainThread([err] {
+              FLAlertLayer::create(
+                  "Error", fmt::format("FFmpeg API failed:\n{}", err).c_str(), "Ok")
                   ->show();
             });
 
@@ -644,7 +739,18 @@ void Renderer::start() {
       }
     }
 
-    if (usingApi) {
+    if (surfaceMode) {
+#ifdef WB_ZERO_COPY
+      // EGL belongs to the main thread: finish there and wait for the file
+      std::atomic<bool> done = false;
+      Loader::get()->queueInMainThread([&done] {
+        g_surfaceEncoder.finish();
+        done = true;
+      });
+      while (!done)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+#endif
+    } else if (usingApi) {
 #ifdef WB_FFMPEG_EMBEDDED
       ffmpeg.stop();
 #endif
@@ -1177,6 +1283,16 @@ void Renderer::releaseFrameBuffer(std::vector<uint8_t>&& buf) {
 void Renderer::captureFrame() {
   bool const flip = usingManualVFlip;
 
+#ifdef WB_ZERO_COPY
+  if (g_surfaceMode) {
+    g_surfaceEncoder.frame([] {
+      if (auto* pl = PlayLayer::get())
+        pl->visit();
+    });
+    return;
+  }
+#endif
+
   if (usingMultithreading) {
     // Bound queue depth; tighter when zero-copy to keep latency low
     size_t const maxQ = usingZeroCopy ? 12u : 30u;
@@ -1225,8 +1341,9 @@ void Renderer::handleRecording(PlayLayer *pl, int frame) {
     }
 
     float time = pl->m_gameState.m_levelTime + extra_t - lastFrame_t;
-    if (time >= dt) {
-      extra_t = time - dt;
+    float const step = dt / static_cast<float>(blurSamples);
+    if (time >= step - 0.0001f) {
+      extra_t = time - step;
       lastFrame_t = pl->m_gameState.m_levelTime;
 
       int correctMusicTime =
@@ -1337,3 +1454,74 @@ void Renderer::handleAudioRecording(PlayLayer *pl, int frame) {
   } else
     g.renderer.stopAudio();
 }
+
+#ifdef GEODE_IS_WINDOWS
+#include <Geode/modify/CCEGLView.hpp>
+
+// Fast Render: present only ~10 times a second while rendering, so the game
+// does not wait for the display on every frame. Capture is not affected.
+class $modify(WbFastRenderView, cocos2d::CCEGLView) {
+  void swapBuffers() {
+    auto& g = Global::get();
+    auto* mod = Mod::get();
+    // Live audio capture runs in real time, so it must not be sped up
+    bool fast = g.renderer.recording && mod->getSettingValue<bool>("render_fast") &&
+                !mod->getSavedValue<bool>("render_record_audio");
+
+    static std::chrono::steady_clock::time_point last;
+    auto now = std::chrono::steady_clock::now();
+    if (fast && now - last < std::chrono::milliseconds(100))
+      return;
+    last = now;
+    CCEGLView::swapBuffers();
+  }
+};
+#endif
+
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
+#ifdef GEODE_IS_ANDROID
+#include <EGL/egl.h>
+#else
+#include <OpenGL/OpenGL.h>
+#endif
+#include <Geode/modify/CCScheduler.hpp>
+
+// Fast Render on Android and macOS: instead of skipping frames,
+// stop waiting for vsync and lift the FPS cap while rendering.
+class $modify(WbFastRenderTick, cocos2d::CCScheduler) {
+  void update(float dt) {
+    CCScheduler::update(dt);
+
+    auto& g = Global::get();
+    auto* mod = Mod::get();
+    // Live audio capture runs in real time, so it must not be sped up
+    bool fast = g.renderer.recording && mod->getSettingValue<bool>("render_fast") &&
+                !mod->getSavedValue<bool>("render_record_audio");
+
+    static bool active = false;
+    static double oldInterval = 1.0 / 60.0;
+    if (fast == active)
+      return;
+    active = fast;
+
+    auto* director = cocos2d::CCDirector::sharedDirector();
+    if (fast)
+      oldInterval = director->getAnimationInterval();
+    director->setAnimationInterval(fast ? 1.0 / 1000.0 : oldInterval);
+#ifdef GEODE_IS_ANDROID
+    eglSwapInterval(eglGetCurrentDisplay(), fast ? 0 : 1);
+#else
+    static GLint oldSwap = 1;
+    if (auto context = CGLGetCurrentContext()) {
+      GLint swap = 0;
+      if (fast)
+        CGLGetParameter(context, kCGLCPSwapInterval, &oldSwap);
+      else
+        swap = oldSwap;
+      CGLSetParameter(context, kCGLCPSwapInterval, &swap);
+    }
+#endif
+  }
+};
+#endif
+

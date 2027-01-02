@@ -4,6 +4,7 @@
 #include "ui/clickbot_layer.hpp"
 #include "ui/game_ui.hpp"
 #include "ui/macro_editor.hpp"
+#include "ui/macro_swapper.hpp"
 #include "ui/record_layer.hpp"
 #include "ui/render_settings_layer.hpp"
 
@@ -122,7 +123,7 @@ void handleOpenMenuKeybind(
     auto& g = Global::get();
 
     if (g.layer) {
-        static_cast<RecordLayer*>(g.layer)->onClose(nullptr);
+        g.layer->onClose(nullptr);
         return;
     }
 
@@ -178,8 +179,7 @@ void handleToggleStepper(
     Global::toggleFrameStepper();
 }
 
-// Macro Swapper: reopen the existing Load Macro UI.
-// MacroCell::onLoad() already handles confirmation when needed.
+// Macro Swapper: alternate between the two configured macro slots.
 void handleMacroSwapper(
     Keybind const&,
     bool down,
@@ -190,7 +190,7 @@ void handleMacroSwapper(
         return;
     }
 
-    LoadMacroLayer::open(nullptr, nullptr, false);
+    MacroSwapperLayer::handleHotkey();
 }
 
 } // namespace

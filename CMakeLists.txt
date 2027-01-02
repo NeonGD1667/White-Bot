@@ -97,6 +97,7 @@ add_library(${PROJECT_NAME} SHARED
     src/ui/feature_menu_hook.cpp
     src/ui/render_settings_layer.cpp
     src/ui/load_macro_layer.cpp
+    src/ui/macro_swapper.cpp
     src/ui/macro_cell.cpp
     src/ui/clickbot_layer.cpp
     src/ui/button_setting.cpp
@@ -132,6 +133,7 @@ setup_geode_mod(${PROJECT_NAME})
 # (nlohmann/json is NOT taken from CMake/CPM: the sources include the vendored
 #  copy src/replay/json.hpp directly, see macro_index_popup.hpp / record_layer.cpp.)
 target_include_directories(${PROJECT_NAME} PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/replay/slc"
 )
 
@@ -338,6 +340,7 @@ if (ANDROID OR WB_IS_IOS OR WB_IS_MACOS OR WIN32)
             z
             android
             mediandk
+            EGL
             log
         )
 
@@ -392,6 +395,12 @@ if (ANDROID OR WB_IS_IOS OR WB_IS_MACOS OR WIN32)
             "-framework AudioToolbox"
             "-framework Security"
         )
+        # CoreVideo texture caches need GL (zero-copy)
+        if (WB_IS_IOS)
+            target_link_libraries(${PROJECT_NAME} "-framework OpenGLES")
+        else()
+            target_link_libraries(${PROJECT_NAME} "-framework OpenGL")
+        endif()
 
     endif()
 

@@ -18,6 +18,7 @@
 // Chỉ include file này từ record_layer.cpp.
 
 #include "../includes.hpp"
+#include "../utils/safe_parse.hpp"
 #include "rgb_effect.hpp"
 
 #include <Geode/ui/Notification.hpp>
@@ -80,6 +81,7 @@ private:
   static constexpr float LIST_HEIGHT = 180.f;
   static constexpr float CELL_HEIGHT = 35.f;
   static constexpr size_t MAX_ROWS = 300;
+  static constexpr size_t kMaxIndexJsonBytes = 4u * 1024u * 1024u; // 4 MiB
 
   CCMenu *menu = nullptr;
   TextInput *searchInput = nullptr;

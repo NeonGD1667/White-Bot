@@ -14,7 +14,9 @@ private:
   TextInput *searchWindowInput = nullptr;
   CCMenuItemToggler *consoleToggle = nullptr;
 
-  STATIC_CREATE(PathFinderSettingsLayer, 230, 260)
+  public:
+  STATIC_CREATE(PathFinderSettingsLayer, 280, 230)
+  private:
 
   // Geode v6: TextInput callbacks replace the removed TextInputDelegate.
   void textChanged() {
@@ -54,7 +56,7 @@ private:
   bool setup() {
     setTitle("Path Finder");
     m_title->setScale(0.625f);
-    m_title->setPositionY(242);
+    m_title->setPositionY(208);
 
     auto addLabel = [&](char const *text, cocos2d::CCPoint pos) {
       auto *label = CCLabelBMFont::create(text, "bigFont.fnt");
@@ -75,49 +77,49 @@ private:
       m_mainLayer->addChild(input);
     };
 
-    addLabel("Backtrack Step", {m_size.width / 2, 214});
+    addLabel("Backtrack Step", {m_size.width / 2 - 68, 180});
     addInput(stepInput, "Step",
              std::to_string(Mod::get()->getSavedValue<int64_t>(
                  "pathfinder_backtrack_step", 4)),
-             {m_size.width / 2, 194}, 2);
+             {m_size.width / 2 - 68, 160}, 2);
 
-    addLabel("Max Shifts / Action", {m_size.width / 2, 170});
+    addLabel("Max Shifts / Action", {m_size.width / 2 + 68, 180});
     addInput(shiftInput, "Shifts",
              std::to_string(
                  Mod::get()->getSavedValue<int64_t>("pathfinder_max_shifts", 6)),
-             {m_size.width / 2, 150}, 2);
+             {m_size.width / 2 + 68, 160}, 2);
 
-    addLabel("Actions Back", {m_size.width / 2, 126});
+    addLabel("Actions Back", {m_size.width / 2 - 68, 130});
     addInput(actionsInput, "Actions",
              std::to_string(
                  Mod::get()->getSavedValue<int64_t>("pathfinder_actions_back", 8)),
-             {m_size.width / 2, 106}, 2);
+             {m_size.width / 2 - 68, 110}, 2);
 
-    addLabel("Warmup Frames", {m_size.width / 2, 82});
+    addLabel("Warmup Frames", {m_size.width / 2 + 68, 130});
     addInput(warmupInput, "Warmup",
              std::to_string(Mod::get()->getSavedValue<int64_t>(
                  "pathfinder_warmup_frames", 12)),
-             {m_size.width / 2, 62}, 3);
+             {m_size.width / 2 + 68, 110}, 3);
 
-    addLabel("Min Action Frame", {m_size.width / 2, 38});
+    addLabel("Min Action Frame", {m_size.width / 2 - 68, 80});
     addInput(startFrameInput, "Start",
              std::to_string(Mod::get()->getSavedValue<int64_t>(
                  "pathfinder_min_action_frame", 6)),
-             {m_size.width / 2, 18}, 3);
+             {m_size.width / 2 - 68, 60}, 3);
 
-    addLabel("Search Window", {m_size.width / 2, -6});
+    addLabel("Search Window", {m_size.width / 2 + 68, 80});
     addInput(searchWindowInput, "Window",
              std::to_string(Mod::get()->getSavedValue<int64_t>(
                  "pathfinder_search_window", 120)),
-             {m_size.width / 2, -26}, 3);
+             {m_size.width / 2 + 68, 60}, 3);
 
 #ifdef GEODE_IS_WINDOWS
-    addLabel("Console Logs", {68, 234});
+    addLabel("Console Logs", {m_size.width / 2 + 14, 24});
     consoleToggle = CCMenuItemToggler::create(
         CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png"),
         CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png"), this,
         menu_selector(PathFinderSettingsLayer::onToggle));
-    consoleToggle->setPosition({24, 234});
+    consoleToggle->setPosition({m_size.width / 2 - 36, 24});
     consoleToggle->setScale(0.6f);
     consoleToggle->toggle(
         Mod::get()->getSavedValue<bool>("pathfinder_console_logs", true));

@@ -49,6 +49,9 @@ Replay toReplay(const OldReplay& m, bool platformer = false) {
         ff.frame = static_cast<std::uint64_t>((std::max<long long>)(f.frame, 0));
         ff.p1 = {{f.p1.pos.x, f.p1.pos.y}, f.p1.rotation, f.p1.rotate};
         ff.p2 = {{f.p2.pos.x, f.p2.pos.y}, f.p2.rotation, f.p2.rotate};
+        ff.p1.velocityY = f.p1.velocityY; ff.p1.hasVelocity = f.p1.hasVelocity;
+        ff.p2.velocityY = f.p2.velocityY; ff.p2.hasVelocity = f.p2.hasVelocity;
+        ff.p1.velocityX = f.p1.velocityX; ff.p2.velocityX = f.p2.velocityX;
         r.frameFixes.push_back(ff);
     }
     return r;
@@ -88,6 +91,9 @@ bool fromReplay(OldReplay& m, const Replay& r, bool* platformerOut = nullptr) {
         ff.frame = static_cast<int>(f.frame);
         ff.p1.pos.x = f.p1.pos.x; ff.p1.pos.y = f.p1.pos.y; ff.p1.rotation = f.p1.rotation; ff.p1.rotate = f.p1.rotate;
         ff.p2.pos.x = f.p2.pos.x; ff.p2.pos.y = f.p2.pos.y; ff.p2.rotation = f.p2.rotation; ff.p2.rotate = f.p2.rotate;
+        ff.p1.velocityY = f.p1.velocityY; ff.p1.hasVelocity = f.p1.hasVelocity;
+        ff.p2.velocityY = f.p2.velocityY; ff.p2.hasVelocity = f.p2.hasVelocity;
+        ff.p1.velocityX = f.p1.velocityX; ff.p2.velocityX = f.p2.velocityX;
         m.frameFixes.push_back(ff);
     }
     return true;

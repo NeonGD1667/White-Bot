@@ -1,5 +1,7 @@
-#include "../includes.hpp"
+#pragma once
+#include <atomic>
 #include "ffmpeg/backend.hpp"
+#include "../includes.hpp"
 #ifdef WB_FFMPEG_EMBEDDED
 #include "ffmpeg/render_settings.hpp"
 #endif
@@ -53,6 +55,9 @@ public:
   float timeAfter = 0.f;
   unsigned width, height;
   unsigned fps;
+  unsigned blurSamples = 1;
+  // true while the encoder thread (including audio mixing) is alive
+  std::atomic<bool> busy = false;
   double lastFrame_t, extra_t;
   int pauseAttempts = 0;
 

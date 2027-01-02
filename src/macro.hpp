@@ -52,6 +52,12 @@ struct input : wbleg::Input {
     }
 };
 
+// True when this bot recorded the macro, so playback must count frames the same
+// way recording did. Saved files are labelled "White Bot" / "v4".
+inline bool isNativeMacro(std::string const& bot, std::string const& version) {
+    return bot == "Dll Bot" || (bot == "White Bot" && version == "v4");
+}
+
 struct Macro : wbleg::Replay<Macro, input> {
     Macro() : Replay("White Bot", WhiteBotVersion.c_str()) {}
 
