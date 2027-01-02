@@ -1,5 +1,5 @@
 
-name: Build Geode Mod
+name: Build White Bot Mod
 
 on:
   workflow_dispatch:
@@ -68,7 +68,7 @@ jobs:
       - name: Upload Build Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: White-Bot-Geode-v6-2.2091
+          name: White-Bot-Build.zip
           path: ${{ steps.build.outputs.build-output }}
           if-no-files-found: error
 

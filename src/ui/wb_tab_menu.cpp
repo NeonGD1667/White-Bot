@@ -737,6 +737,7 @@ void WbTabMenuLayer::addToggleGrid(
 
     CCNode* labelParent = m_content;
     CCPoint labelOrigin = m_size / 2;
+    CCPoint menuOrigin = {0.f, 0.f};
 
     if (scrolls) {
         float const viewW = 390.f, viewH = 236.f;
@@ -750,7 +751,13 @@ void WbTabMenuLayer::addToggleGrid(
         m_content->addChild(scroll);
 
         auto* inner = CCMenu::create();
-        inner->setPosition({200.f, innerH});
+        // ScrollLayer hides children it thinks are off-screen, so the menu itself
+        // must cover the whole content; offset the buttons instead
+        inner->ignoreAnchorPointForPosition(false);
+        inner->setAnchorPoint({0.f, 0.f});
+        inner->setContentSize({viewW, innerH});
+        inner->setPosition({0.f, 0.f});
+        menuOrigin = ccp(200.f, innerH);
         scroll->m_contentLayer->addChild(inner);
         menu = inner;
 
@@ -789,7 +796,7 @@ void WbTabMenuLayer::addToggleGrid(
 
         if (toggle) {
             toggle->setScale(toggleScale);
-            toggle->setPosition({x, y});
+            toggle->setPosition(menuOrigin + ccp(x, y));
             menu->addChild(toggle);
         }
 
@@ -833,10 +840,7 @@ void WbTabMenuLayer::addToggleGrid(
 
                 if (plus) {
                     plus->setTag(row.plusId);
-                    plus->setPosition({
-                        x + 166.f,
-                        y
-                    });
+                    plus->setPosition(menuOrigin + ccp(x + 166.f, y));
 
                     menu->addChild(plus);
                 }

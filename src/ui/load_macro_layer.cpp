@@ -413,7 +413,8 @@ void LoadMacroLayer::addList(bool refresh, float prevScroll) {
     std::string ext = wbfs::extension(macros[i]);
 
     if (ext != ".gdr" && ext != ".gdr2" && ext != ".wbr" && ext != ".xd" &&
-        ext != ".json" && ext != ".slc2" && ext != ".slc3")
+        ext != ".json" && ext != ".slc2" && ext != ".slc3" &&
+        ext != ".hydro" && ext != ".oxy")
       continue;
 
     std::string fileName = wbfs::filename(macros[i]);

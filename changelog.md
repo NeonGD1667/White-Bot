@@ -1,4 +1,250 @@
-# DLL Bot → White Bot
+# DLL Bot --> White Bot
+
+# 🌸 White Bot v4.0.1 — Spring Update 2 2027
+
+## 🐛 Bug Fixes
+- Fixed an issue where `.hydro` and `.oxy` macro formats failed to load.
+- Fixed an issue where toggles disappeared while scrolling in the new menu.
+
+## 🧹 Improvements
+- Removed unnecessary files from the project.
+
+
+🌸 White Bot v4.0.0 — Spring Update 1 2027
+
+«🌱 A fresh season. A new beginning. A better White Bot. 🚀»
+
+Welcome to White Bot v4.0.0 — Spring 1 2027!
+
+This release brings a redesigned interface, experimental Zero-Copy rendering, expanded macro support, new gameplay automation features, and various improvements across multiple platforms.
+
+We've also continued improving the overall user experience while laying the groundwork for future updates.
+
+---
+
+⚠️ Important Notes
+
+- Zero-Copy rendering is still experimental. Bugs and compatibility issues may occur.
+- Features marked with WIP are still under development and may not be fully functional.
+- We strongly recommend backing up your macros before updating.
+
+---
+
+✨ What's New?
+
+🎨 New Interface
+
+- Introduced a completely redesigned UI with horizontal tabs.
+- Added a new white-themed interface.
+- Added a morphing two-color background.
+- Classic UI remains available for users who prefer the previous interface.
+- Added customizable menu background opacity.
+- Added seasonal logo support.
+- Added seasonal logos to the pause menu button.
+- Added an official Discord server button.
+
+⚡ Zero-Copy Rendering (Experimental)
+
+Introduced experimental Zero-Copy rendering support for multiple platforms:
+
+- Android
+- Windows (NVIDIA)
+- macOS
+- iOS
+
+Additional rendering features:
+
+- Hardware encoding support on mobile and macOS.
+- Motion Blur.
+- Fast Render (not available on iOS).
+- Render Queue.
+- Render HUD with real-time rendering information.
+- Render Presets.
+- Quick rendering presets:
+  - 1080p60
+  - 1440p60
+  - 4K60
+- GPU and FFmpeg compatibility checks.
+
+📂 Macro System
+
+- Added a scalable Macro Format Registry.
+- Expanded support for additional macro formats.
+- Added macro swapping during playback.
+- Added a Macro Editor button.
+
+🎮 Botting & Gameplay
+
+- Added AutoStraightFly.
+- Added AutoWaveSpam.
+- Added FakeTaps.
+- Added an option to automatically place checkpoints in PathFinder (PC only).
+
+🛠️ Version Manager
+
+- Introduced Version Manager.
+- Added Dev-Beta and Main release channels.
+- Added version downgrading support.
+- Added a Discord shortcut.
+
+📊 Other Features
+
+- Added Desync Report.
+- Added seasonal logo functionality.
+
+---
+
+🔧 Improvements
+
+- WBR frame fixes now store both vertical and horizontal velocity.
+- Improved rendering fallback behavior:
+  - Automatically falls back to libx264 when the GPU encoder cannot be opened.
+- Click Between Steps is now automatically disabled while recording or playing macros.
+- Watermarks now display the mod version.
+- Updated to Geode SDK 6.2.1.
+
+---
+
+🐛 Bug Fixes
+
+- Fixed a crash when pressing the Load button in the new UI.
+- Fixed sidebar layout issues.
+- Fixed PathFinder layout overflow.
+- Fixed Macro Timeline layout issues.
+- Fixed save popup layout problems.
+- Fixed Macro Editor button layout issues.
+- Fixed missing Play button textures.
+- Fixed pre-release versions with tags such as "v3.0.1pre_release" not appearing in the updater.
+- Fixed Zero-Copy incorrectly selecting NVENC on unsupported devices.
+
+---
+
+🗺️ Development Roadmap
+
+The following roadmap tracks implemented features and ongoing development.
+
+Legend:
+
+- ✅ Implemented
+- 🚧 Work in Progress
+
+🎥 Renderer
+
+- 🚧 Overhaul rendering system (WIP)
+- 🚧 One-pass rendering for simultaneous audio and video rendering (WIP)
+- ✅ Zero-Copy rendering (Experimental)
+- 🚧 CUDA acceleration (Windows NVIDIA Zero-Copy, Experimental)
+- 🚧 Dedicated hardware acceleration for AMD GPUs
+- 🚧 Optimize rendering for extremely large macros (WIP)
+- 🚧 Real-time 4K mobile rendering (WIP)
+- 🚧 New FFmpeg API rendering
+- 🚧 FFmpeg library loading improvements (WIP)
+- 🚧 Automatic resolution selection for mobile rendering (WIP)
+- 🚧 Proper codec information for Windows/mobile architectures (WIP)
+- 🚧 Unlimited render presets (WIP)
+- ✅ Render HUD with real-time rendering speed
+- 🚧 Render preview with custom arguments (PC only) (WIP)
+- 🚧 Fast video filters (WIP)
+- 🚧 Improve rendering smoothness and performance (WIP)
+- 🚧 Fix rendering crashes on heavy levels (WIP)
+- 🚧 Fix rendering freezes and finalization issues (WIP)
+- 🚧 Fix rendering stopping abruptly at the end of macros (WIP)
+- 🚧 Fix robot animations during rendering (WIP)
+- 🚧 Fix mobile rendering issues (WIP)
+- 🚧 Fix mobile AutoResize resolution detection (WIP)
+
+📂 Macro System
+
+- ✅ Scalable macro format registration system
+- ✅ Support for additional macro formats
+- 🚧 Improve macro format detection (WIP)
+- 🚧 Improve macro import/export handling (WIP)
+- 🚧 Improve Vanilla macro handling (WIP)
+- 🚧 Improve AutoSave (WIP)
+- ✅ Macro Button in Editor
+- ✅ Macro swapping during playback
+- 🚧 Fix sub-frame macro handling (WIP)
+- 🚧 Fix random deaths and missed initial inputs (WIP)
+- 🚧 Fix ghost Release inputs on restart/respawn (WIP)
+- 🚧 Fix input holding on level restart (WIP)
+- 🚧 Fix high-CPS bursts during macro playback (WIP)
+- 🚧 Fix StartPos playback issues (WIP)
+
+🎮 Botting & Gameplay
+
+- ✅ AutoStraightFly
+- ✅ AutoWaveSpam
+- 🚧 Improve PathFinder (WIP)
+- 🚧 Better Show Hitboxes (WIP)
+- ✅ Automatic checkpoint placement for PathFinder (PC only)
+- 🚧 Fix PathFinder freezing/hanging on mobile (WIP)
+- ✅ FakeTaps during macro playback
+- 🚧 Improve FakeTaps visuals (WIP)
+- 🚧 Update TPS Bypass (WIP)
+- 🚧 Sync TPS With FPS (WIP)
+- 🚧 Improve TPS Bypass status display (WIP)
+- 🚧 Improve Frame Stepper with proper Hold support (WIP)
+- 🚧 Restore and improve Show Trajectory (WIP)
+- 🚧 Improve support for all game modes (WIP)
+- 🚧 Improve Dual Portal handling (WIP)
+
+🖥️ Interface
+
+- 🚧 Further improve interface design
+- 🚧 Add animated gradient effects
+- ✅ Menu background opacity settings
+- 🚧 Improve Blur with configurable target areas (WIP)
+- ✅ Official Discord server button
+- ✅ Version Manager with version downgrading support
+- ✅ Dev-Beta / Main release channels
+- ✅ Seasonal logo changes
+
+📱 Platform & Compatibility
+
+- 🚧 Improve Windows compatibility (WIP)
+- 🚧 Improve Android ARM64 compatibility (WIP)
+- 🚧 Improve Android ARMv7 compatibility (WIP)
+- 🚧 Improve iOS support (WIP)
+- 🚧 Improve macOS support (WIP)
+- 🚧 Improve cross-platform macro compatibility (WIP)
+- 🚧 Fix platform-specific rendering issues (WIP)
+- 🚧 Improve overall stability (WIP)
+
+📚 Documentation
+
+- ✅ Update README
+- ✅ Document supported macro formats
+- ✅ Document Macro Index
+- 🚧 Update About page (WIP)
+- 🚧 Keep changelog synchronized with releases (WIP)
+- 🚧 Document rendering system (WIP)
+
+---
+
+🌐 Official Resources
+
+Visit the official White Bot website to explore the project and access its resources.
+
+- 🌐 Official Website: https://neongd1667.github.io/White-Bot-Index/
+
+---
+
+💖 Thank You!
+
+Thank you to everyone who has supported White Bot, reported bugs, shared feedback, and contributed to the community.
+
+White Bot is built for its users. We believe that a growing community deserves a project that listens, improves, and takes responsibility.
+
+We will continue working hard to improve the experience, fix issues, and bring more features to the community.
+
+🌸 Here's to a new season and an even better White Bot!
+
+Happy Spring 1 2027! 🚀
+
+— NeonGD1667 & Homeless Team
+
+**Full Changelog**: https://github.com/NeonGD1667/White-Bot/compare/v3.2.0...v4.0.0
+
 
 ## v4.0.0
 
